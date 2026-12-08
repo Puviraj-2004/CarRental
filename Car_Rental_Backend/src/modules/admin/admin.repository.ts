@@ -4,6 +4,10 @@ import { prisma } from '../../config/database';
 const RECENT_BOOKINGS_TAKE = 8;
 
 export class AdminRepository {
+  private branchBookingWhere(branchId?: string): Prisma.BookingWhereInput {
+    return branchId ? { OR: [{ pickupBranchId: branchId }, { returnBranchId: branchId }] } : {};
+  }
+
   private buildCreatedAtFilter(filter?: { startDate?: string | null; endDate?: string | null }) {
     const createdAt: Prisma.DateTimeFilter = {};
     if (filter?.startDate) createdAt.gte = new Date(filter.startDate);
@@ -11,7 +15,11 @@ export class AdminRepository {
     return Object.keys(createdAt).length > 0 ? createdAt : undefined;
   }
 
-  async getDashboardStats() {
+  async getDashboardStats(branchId?: string) {
+    const branchBooking = this.branchBookingWhere(branchId);
+    const bookingWhere: Prisma.BookingWhereInput = branchBooking;
+    const paymentWhere: Prisma.PaymentWhereInput = branchId ? { booking: branchBooking } : {};
+    const carWhere: Prisma.CarWhereInput = branchId ? { branchId } : {};
     const [
       totalUsers,
       totalCars,
@@ -28,26 +36,27 @@ export class AdminRepository {
       rejectedBookings,
       recentBookings,
     ] = await prisma.$transaction([
-      prisma.user.count(),
-      prisma.car.count(),
-      prisma.booking.count(),
+      prisma.user.count(branchId ? { where: { branchId } } : undefined),
+      prisma.car.count({ where: carWhere }),
+      prisma.booking.count({ where: bookingWhere }),
       prisma.payment.findMany({
-        where: { status: { in: [PaymentStatus.PAID, PaymentStatus.PARTIALLY_REFUNDED, PaymentStatus.REFUNDED] } },
+        where: { ...paymentWhere, status: { in: [PaymentStatus.PAID, PaymentStatus.PARTIALLY_REFUNDED, PaymentStatus.REFUNDED] } },
         select: { amount: true, refundedAmount: true },
       }),
-      prisma.car.count({ where: { status: CarStatus.AVAILABLE } }),
-      prisma.documents.count({ where: { status: 'PENDING' } }),
-      prisma.payment.count({ where: { status: PaymentStatus.PENDING } }),
-      prisma.booking.count({ where: { status: BookingStatus.RESERVED } }),
-      prisma.booking.count({ where: { status: BookingStatus.CONFIRMED } }),
-      prisma.booking.count({ where: { status: BookingStatus.ONGOING } }),
-      prisma.booking.count({ where: { status: BookingStatus.COMPLETED } }),
-      prisma.booking.count({ where: { status: BookingStatus.CANCELLED } }),
-      prisma.booking.count({ where: { status: BookingStatus.REJECTED } }),
+      prisma.car.count({ where: { ...carWhere, status: CarStatus.AVAILABLE } }),
+      prisma.documents.count({ where: { status: 'PENDING', ...(branchId ? { bookings: { some: branchBooking } } : {}) } }),
+      prisma.payment.count({ where: { ...paymentWhere, status: PaymentStatus.PENDING } }),
+      prisma.booking.count({ where: { ...bookingWhere, status: BookingStatus.RESERVED } }),
+      prisma.booking.count({ where: { ...bookingWhere, status: BookingStatus.CONFIRMED } }),
+      prisma.booking.count({ where: { ...bookingWhere, status: BookingStatus.ONGOING } }),
+      prisma.booking.count({ where: { ...bookingWhere, status: BookingStatus.COMPLETED } }),
+      prisma.booking.count({ where: { ...bookingWhere, status: BookingStatus.CANCELLED } }),
+      prisma.booking.count({ where: { ...bookingWhere, status: BookingStatus.REJECTED } }),
       prisma.booking.findMany({
         take: RECENT_BOOKINGS_TAKE,
         orderBy: { createdAt: 'desc' },
         where: {
+          ...bookingWhere,
           status: {
             notIn: [BookingStatus.EXPIRED],
           },
@@ -81,10 +90,12 @@ export class AdminRepository {
     };
   }
 
-  async getReports(filter?: { startDate?: string | null; endDate?: string | null }) {
+  async getReports(filter?: { startDate?: string | null; endDate?: string | null }, branchId?: string) {
     const createdAt = this.buildCreatedAtFilter(filter);
-    const bookingWhere: Prisma.BookingWhereInput = createdAt ? { createdAt } : {};
-    const paymentWhere: Prisma.PaymentWhereInput = createdAt ? { createdAt } : {};
+    const branchBooking = this.branchBookingWhere(branchId);
+    const bookingWhere: Prisma.BookingWhereInput = { ...(createdAt ? { createdAt } : {}), ...branchBooking };
+    const paymentWhere: Prisma.PaymentWhereInput = { ...(createdAt ? { createdAt } : {}), ...(branchId ? { booking: branchBooking } : {}) };
+    const carWhere: Prisma.CarWhereInput = branchId ? { branchId } : {};
 
     const [
       revenuePayments,
@@ -133,9 +144,9 @@ export class AdminRepository {
       prisma.booking.count({ where: { ...bookingWhere, status: BookingStatus.CANCELLED } }),
       prisma.booking.count({ where: { ...bookingWhere, status: BookingStatus.REJECTED } }),
       prisma.booking.count({ where: { ...bookingWhere, status: BookingStatus.EXPIRED } }),
-      prisma.documents.count({ where: { status: 'PENDING', ...(createdAt ? { createdAt } : {}) } }),
-      prisma.car.count({ where: { status: CarStatus.AVAILABLE } }),
-      prisma.car.count({ where: { status: CarStatus.RENTED } }),
+      prisma.documents.count({ where: { status: 'PENDING', ...(createdAt ? { createdAt } : {}), ...(branchId ? { bookings: { some: branchBooking } } : {}) } }),
+      prisma.car.count({ where: { ...carWhere, status: CarStatus.AVAILABLE } }),
+      prisma.car.count({ where: { ...carWhere, status: CarStatus.RENTED } }),
       prisma.payment.groupBy({
         by: ['paymentMethodId'],
         where: { ...paymentWhere, status: { in: [PaymentStatus.PAID, PaymentStatus.PARTIALLY_REFUNDED, PaymentStatus.REFUNDED] } },

@@ -6,10 +6,12 @@ import logger                      from '../config/logger';
 import { runBookingExpirationJob } from './bookingExpiration.job';
 import { runPaymentCleanupJob }    from './paymentCleanup.job';
 import { runReminderJob }          from './reminder.job';
+import { runDocumentRetentionJob } from './documentRetention.job';
 
 const BOOKING_EXPIRATION = 'booking-expiration';
 const PAYMENT_CLEANUP    = 'payment-cleanup';
 const REMINDER           = 'reminder';
+const DOCUMENT_RETENTION = 'document-retention';
 
 async function resetRepeatableJobs(queue: Queue): Promise<void> {
   const jobs = await queue.getRepeatableJobs();
@@ -37,11 +39,13 @@ export async function startScheduler(): Promise<void> {
   const bookingExpirationQueue = new Queue(BOOKING_EXPIRATION, { connection });
   const paymentCleanupQueue    = new Queue(PAYMENT_CLEANUP,    { connection });
   const reminderQueue          = new Queue(REMINDER,           { connection });
+  const retentionQueue         = new Queue(DOCUMENT_RETENTION, { connection });
 
   await Promise.all([
     resetRepeatableJobs(bookingExpirationQueue),
     resetRepeatableJobs(paymentCleanupQueue),
     resetRepeatableJobs(reminderQueue),
+    resetRepeatableJobs(retentionQueue),
   ]);
 
   // ── 2. Register Queue Error Listeners (Prevents uncaught crashes) ─────────
@@ -56,6 +60,7 @@ export async function startScheduler(): Promise<void> {
   reminderQueue.on('error', (err) => {
     logger.warn('BullMQ Queue Error (reminder): Transient connection issue caught.', { message: err.message });
   });
+  retentionQueue.on('error', (err) => logger.warn('BullMQ Queue Error (document-retention)', { message: err.message }));
 
   // Run at 1/4 of the hold window — catches expiries promptly
   const expirationIntervalMs = Math.floor(RESERVATION_HOLD_MINUTES / 4) * 60 * 1000;
@@ -93,6 +98,7 @@ export async function startScheduler(): Promise<void> {
       removeOnFail:     10,
     },
   );
+  await retentionQueue.add(DOCUMENT_RETENTION, {}, { repeat: { pattern: '30 2 * * *' }, jobId: DOCUMENT_RETENTION, removeOnComplete: true, removeOnFail: 10 });
 
   // ── 3. Create Workers & Register Worker Error Listeners ────────────────────
   const expirationWorker = new Worker(
@@ -129,6 +135,8 @@ export async function startScheduler(): Promise<void> {
     },
     { connection },
   );
+  const retentionWorker = new Worker(DOCUMENT_RETENTION, async () => { await runDocumentRetentionJob(); }, { connection });
+  retentionWorker.on('error', (err) => logger.warn('BullMQ Worker Error (document-retention)', { message: err.message }));
 
   reminderWorker.on('error', (err) => {
     logger.warn('BullMQ Worker Error (reminder): Transient connection issue caught.', { message: err.message });

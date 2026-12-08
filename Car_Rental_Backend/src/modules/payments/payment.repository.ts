@@ -59,15 +59,20 @@ export class PaymentRepository {
 
   async findPaginated(
     p: NormalizedPagination,
+    branchId?: string,
   ): Promise<PaginatedResult<PaymentWithMethod>> {
+    const where: Prisma.PaymentWhereInput = branchId
+      ? { booking: { OR: [{ pickupBranchId: branchId }, { returnBranchId: branchId }] } }
+      : {};
     const [items, totalCount] = await prisma.$transaction([
       prisma.payment.findMany({
+        where,
         include: PAYMENT_INCLUDE,
         skip:    p.skip,
         take:    p.take,
         orderBy: { createdAt: 'desc' },
       }),
-      prisma.payment.count(),
+      prisma.payment.count({ where }),
     ]);
 
     return buildPaginatedResult(items, totalCount, p.page, p.pageSize);
@@ -115,9 +120,6 @@ export class PaymentRepository {
         status: data.status,
         stripeId: data.stripeId,
         paymentMethodId: data.paymentMethodId,
-        refundedAmount: 0,
-        refundPolicy: null,
-        refundedAt: null,
       },
       create:  { bookingId, ...data },
       include: PAYMENT_INCLUDE,

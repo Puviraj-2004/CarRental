@@ -2,6 +2,14 @@ import { paymentService } from './payment.service';
 import { GraphQLContext } from '../../graphql/context';
 import { AppError, ErrorCode } from '../../core/errors/AppError';
 import { isAdmin } from '../../core/middleware/admin.middleware';
+import { isAdminRole } from '../../core/constants/roles';
+
+async function assertBookingBranchScope(ctx: GraphQLContext, bookingId: string) {
+  if (ctx.role !== 'ADMIN' || !ctx.branchId) return;
+  const booking = await ctx.prisma.booking.findUnique({ where: { id: bookingId }, select: { pickupBranchId: true, returnBranchId: true } });
+  if (!booking) throw new AppError('Booking not found.', ErrorCode.NOT_FOUND);
+  if (booking.pickupBranchId !== ctx.branchId && booking.returnBranchId !== ctx.branchId) throw new AppError('Access denied outside your assigned branch.', ErrorCode.FORBIDDEN);
+}
 
 export const paymentResolvers: any = {
   Payment: {
@@ -15,21 +23,25 @@ export const paymentResolvers: any = {
       if (!ctx.userId) {
         throw new AppError('Authentication required.', ErrorCode.UNAUTHENTICATED);
       }
-      return paymentService.getPaymentById(id, ctx.userId, ctx.role === 'ADMIN');
+      const payment = await ctx.prisma.payment.findUnique({ where: { id }, select: { bookingId: true } });
+      if (payment) await assertBookingBranchScope(ctx, payment.bookingId);
+      return paymentService.getPaymentById(id, ctx.userId, isAdminRole(ctx.role));
     },
 
     paymentByBooking: async (_: unknown, { bookingId }: { bookingId: string }, ctx: GraphQLContext) => {
       if (!ctx.userId) {
         throw new AppError('Authentication required.', ErrorCode.UNAUTHENTICATED);
       }
-      return paymentService.getPaymentByBooking(bookingId, ctx.userId, ctx.role === 'ADMIN');
+      await assertBookingBranchScope(ctx, bookingId);
+      return paymentService.getPaymentByBooking(bookingId, ctx.userId, isAdminRole(ctx.role));
     },
 
     refundPreview: async (_: unknown, { bookingId }: { bookingId: string }, ctx: GraphQLContext) => {
       if (!ctx.userId) {
         throw new AppError('Authentication required.', ErrorCode.UNAUTHENTICATED);
       }
-      return paymentService.getRefundPreview(bookingId, ctx.userId, ctx.role === 'ADMIN');
+      await assertBookingBranchScope(ctx, bookingId);
+      return paymentService.getRefundPreview(bookingId, ctx.userId, isAdminRole(ctx.role));
     },
 
     myPayments: async (_: unknown, { pagination }: { pagination?: { page?: number; pageSize?: number } }, ctx: GraphQLContext) => {
@@ -41,7 +53,7 @@ export const paymentResolvers: any = {
 
     payments: async (_: unknown, { pagination }: { pagination?: { page?: number; pageSize?: number } }, ctx: GraphQLContext) => {
       isAdmin(ctx);
-      return paymentService.getAllPayments(pagination);
+      return paymentService.getAllPayments(pagination, ctx.branchId);
     },
 
     paymentMethods: async (_: unknown, __: Record<string, never>, ctx: GraphQLContext) => {
@@ -54,7 +66,14 @@ export const paymentResolvers: any = {
       if (!ctx.userId) {
         throw new AppError('Authentication required.', ErrorCode.UNAUTHENTICATED);
       }
-      return paymentService.createCheckoutSession(bookingId, ctx.userId, ctx.role === 'ADMIN');
+      await assertBookingBranchScope(ctx, bookingId);
+      return paymentService.createCheckoutSession(bookingId, ctx.userId, isAdminRole(ctx.role));
+    },
+
+    createBookingPaymentLink: async (_: unknown, { bookingId }: { bookingId: string }, ctx: GraphQLContext) => {
+      isAdmin(ctx);
+      await assertBookingBranchScope(ctx, bookingId);
+      return paymentService.createBookingPaymentLink(bookingId, ctx.userId!);
     },
 
     adminRecordBookingPayment: async (
@@ -63,6 +82,7 @@ export const paymentResolvers: any = {
       ctx: GraphQLContext,
     ) => {
       isAdmin(ctx);
+      await assertBookingBranchScope(ctx, bookingId);
       return paymentService.adminRecordBookingPayment({
         bookingId,
         paymentMethodId,
@@ -77,6 +97,7 @@ export const paymentResolvers: any = {
       ctx: GraphQLContext,
     ) => {
       isAdmin(ctx);
+      await assertBookingBranchScope(ctx, bookingId);
       return paymentService.adminRefundBookingPayment(bookingId, ctx.userId!);
     },
 
@@ -86,6 +107,8 @@ export const paymentResolvers: any = {
       ctx: GraphQLContext,
     ) => {
       isAdmin(ctx);
+      const payment = await ctx.prisma.payment.findUnique({ where: { id: paymentId }, select: { bookingId: true } });
+      if (payment) await assertBookingBranchScope(ctx, payment.bookingId);
       return paymentService.refundPayment(paymentId, true);
     },
 

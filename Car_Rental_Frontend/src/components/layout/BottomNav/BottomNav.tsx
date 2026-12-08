@@ -9,7 +9,6 @@ import Typography from '@mui/material/Typography';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useLanguage } from '@/lib/LanguageContext';
-import { useIsNativeApp } from '@/features/native/hooks/useIsNativeApp';
 
 interface NavItem {
   labelKey: string;
@@ -20,9 +19,6 @@ interface NavItem {
 export const BottomNav: React.FC = () => {
   const { t } = useLanguage();
   const pathname = usePathname();
-  const isNativeApp = useIsNativeApp();
-
-  if (!isNativeApp) return null;
 
   const navItems: NavItem[] = [
     {
@@ -44,12 +40,14 @@ export const BottomNav: React.FC = () => {
 
   return (
     <Box
+      component="nav"
+      aria-label={t('navbar.home')}
       sx={{
         position: 'fixed',
         bottom: 0,
         left: 0,
         right: 0,
-        height: '64px',
+        height: 'calc(72px + env(safe-area-inset-bottom))',
         bgcolor: 'background.paper',
         borderTop: 1,
         borderColor: 'divider',
@@ -57,7 +55,7 @@ export const BottomNav: React.FC = () => {
         justifyContent: 'space-around',
         alignItems: 'center',
         zIndex: 1100,
-        boxShadow: 3,
+        boxShadow: '0 -4px 24px rgba(18, 63, 112, 0.08)',
         pb: 'env(safe-area-inset-bottom)',
       }}
     >
@@ -68,6 +66,7 @@ export const BottomNav: React.FC = () => {
             key={item.path}
             component={Link}
             href={item.path}
+            aria-current={isActive ? 'page' : undefined}
             sx={{
               display: 'flex',
               flexDirection: 'column',
@@ -83,10 +82,10 @@ export const BottomNav: React.FC = () => {
               },
             }}
           >
-            <Box sx={{ mb: 0.25, display: 'flex', '& svg': { fontSize: 24 } }}>
+            <Box sx={{ mb: 0.25, display: 'flex', px: 2.5, py: 0.5, borderRadius: 3, bgcolor: isActive ? 'primary.light' : 'transparent', '& svg': { fontSize: 24 } }}>
               {item.icon}
             </Box>
-            <Typography variant="caption" sx={{ fontSize: '10px', fontWeight: isActive ? 700 : 500 }}>
+            <Typography variant="caption" sx={{ fontSize: '12px', fontWeight: isActive ? 700 : 500 }}>
               {t(item.labelKey)}
             </Typography>
           </Box>

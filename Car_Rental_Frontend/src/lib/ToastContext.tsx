@@ -1,8 +1,9 @@
 'use client';
 
-import React, { createContext, useContext, useState } from 'react';
+import React, { createContext, useContext, useEffect, useState } from 'react';
 import Snackbar from '@mui/material/Snackbar';
 import Alert from '@mui/material/Alert';
+import { subscribeToGlobalErrors } from './errorEvents';
 
 type ToastSeverity = 'success' | 'info' | 'warning' | 'error';
 
@@ -27,6 +28,11 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     if (reason === 'clickaway') return;
     setOpen(false);
   };
+
+  useEffect(() => subscribeToGlobalErrors(({ message, requestId }) => {
+    const suffix = requestId ? ` (Référence : ${requestId})` : '';
+    showToast(`${message}${suffix}`, 'error');
+  }), []);
 
   return (
     <ToastContext.Provider value={{ showToast }}>

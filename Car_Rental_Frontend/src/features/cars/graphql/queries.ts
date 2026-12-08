@@ -1,14 +1,8 @@
 import { gql } from '@apollo/client';
 
-export const GET_CLOUDINARY_SIGNATURE = gql`
-  query GetCloudinarySignature($folder: String!) {
-    cloudinarySignature(folder: $folder) {
-      signature
-      timestamp
-      apiKey
-      cloudName
-      folder
-    }
+export const CREATE_VEHICLE_IMAGE_UPLOAD_TARGETS = gql`
+  mutation CreateVehicleImageUploadTargets($carId: ID!, $files: [VehicleImageUploadRequestInput!]!) {
+    createVehicleImageUploadTargets(carId: $carId, files: $files) { key uploadUrl publicUrl }
   }
 `;
 
@@ -16,6 +10,7 @@ export const GET_CAR_QUERY = gql`
   query GetCar($id: ID!) {
     car(id: $id) {
       id
+      branchId
       plateNumber
       basePrice
       status
@@ -45,6 +40,7 @@ export const GET_CARS_QUERY = gql`
     cars(pagination: $pagination, filter: $filter) {
       items {
         id
+        branchId
         plateNumber
         basePrice
         status

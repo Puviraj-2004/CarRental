@@ -15,7 +15,7 @@ export type UploadContext = 'car_image' | 'verification_document' | 'ocr_documen
 
 // --- Max file sizes (in MB) by upload context ---
 const MAX_SIZES_MB: Record<UploadContext, number> = {
-  car_image: 10,             // 10MB limit for Cloudinary image uploads [2]
+  car_image: 10,             // 10MB limit for R2 vehicle image uploads
   verification_document: 10, // 10MB limit
   ocr_document: 10,          // 10MB limit
 };

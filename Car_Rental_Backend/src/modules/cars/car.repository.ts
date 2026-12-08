@@ -11,6 +11,8 @@ const CAR_INCLUDE = {
   model:    { include: { brand: true } },
   images:   true,
   fuelType: true,
+  maintenanceRecords: { orderBy: { createdAt: 'desc' }, take: 20 },
+  inspections: { include: { photos: true }, orderBy: { createdAt: 'desc' }, take: 20 },
 } as const;
 
 const BLOCKING_STATUSES = [
@@ -38,6 +40,7 @@ export class CarRepository {
       brandId?:    string;
       modelId?:    string;
       fuelTypeId?: string;
+      branchId?:   string;
       minPrice?:   number;
       maxPrice?:   number;
       search?:     string;
@@ -49,6 +52,8 @@ export class CarRepository {
     if (filter?.statusNot) where.status    = { not: filter.statusNot };
     if (filter?.modelId)   where.modelId   = filter.modelId;
     if (filter?.fuelTypeId) where.fuelTypeId = filter.fuelTypeId;
+    if (filter?.branchId === '__unassigned') where.branchId = null;
+    else if (filter?.branchId) where.branchId = filter.branchId;
     if (filter?.brandId)   where.model     = { brandId: filter.brandId };
 
     if (filter?.minPrice != null || filter?.maxPrice != null) {
@@ -83,24 +88,29 @@ export class CarRepository {
     startDate: Date,
     endDate:   Date,
     p:         NormalizedPagination,
+    branchId?: string,
   ): Promise<PaginatedResult<CarWithRelations>> {
     const booked = await prisma.booking.findMany({
       where: {
         status: { in: [...BLOCKING_STATUSES] },
         AND: [
-          // Enforces same-day turnover buffer [1]
-          { startDate: { lte: endDate } }, 
-          { endDate:   { gte: startDate } },
+          // Half-open rental intervals permit a verified same-time turnover.
+          { startDate: { lt: endDate } },
+          { endDate:   { gt: startDate } },
         ],
       },
       select: { carId: true },
     });
 
     const excludedIds = booked.map(b => b.carId);
+    const branchChangingBookings = await prisma.booking.findMany({ where: { status: { in: [...BLOCKING_STATUSES] } }, select: { carId: true, pickupBranchId: true, returnBranchId: true } });
+    excludedIds.push(...branchChangingBookings.filter(b => b.pickupBranchId !== b.returnBranchId).map(b => b.carId));
     const where: Prisma.CarWhereInput = {
-      status: { not: CarStatus.UNAVAILABLE },
+      status: CarStatus.AVAILABLE,
+      transfers: { none: { status: { in: ['REQUESTED', 'IN_TRANSIT'] } } },
       id:     { notIn: excludedIds },
     };
+    if (branchId) where.branchId = branchId;
 
     const [items, totalCount] = await prisma.$transaction([
       prisma.car.findMany({ where, include: CAR_INCLUDE, skip: p.skip, take: p.take, orderBy: { basePrice: 'asc' } }),
@@ -124,6 +134,7 @@ export class CarRepository {
   // ── Mutations Updated ──────────────────────────────────────────────────────
 
   create(data: {
+    branchId: string;
     modelId:              string;
     plateNumber:          string;
     fuelTypeId?:          string | null;

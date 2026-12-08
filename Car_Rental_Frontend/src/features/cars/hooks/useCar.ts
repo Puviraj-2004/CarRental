@@ -21,10 +21,13 @@ export interface Car {
   id:              string;
   plateNumber:     string;
   basePrice:       number;
-  status:          'AVAILABLE' | 'RESERVED' | 'RENTED' | 'UNAVAILABLE';
+  status:          'AVAILABLE' | 'RESERVED' | 'RENTED' | 'UNAVAILABLE' | 'MAINTENANCE';
+  odometerKm?:     number;
+  fuelLevelPercent?: number | null;
   primaryImageUrl: string;
   model:           VehicleModel;
   fuelType?:       FuelType | null;
+  branchId?:       string | null;
 }
 
 export interface PageInfo {
@@ -49,11 +52,12 @@ export interface PaginationInput {
 }
 
 export interface CarFilterInput {
-  status?:     'AVAILABLE' | 'RESERVED' | 'RENTED' | 'UNAVAILABLE';
-  statusNot?:  'AVAILABLE' | 'RESERVED' | 'RENTED' | 'UNAVAILABLE';
+  status?:     'AVAILABLE' | 'RESERVED' | 'RENTED' | 'UNAVAILABLE' | 'MAINTENANCE';
+  statusNot?:  'AVAILABLE' | 'RESERVED' | 'RENTED' | 'UNAVAILABLE' | 'MAINTENANCE';
   brandId?:    string;
   modelId?:    string;
   fuelTypeId?: string;
+  branchId?:   string;
   minPrice?:   number;
   maxPrice?:   number;
   search?:     string;

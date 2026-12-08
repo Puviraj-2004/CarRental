@@ -37,6 +37,8 @@ export default function AdminUsersPage() {
     loading,
     error,
     deleteUser,
+    branches,
+    assignUserBranch,
   } = useAdminUsers();
 
   const handleDelete = async (id: string, email: string) => {
@@ -78,8 +80,10 @@ export default function AdminUsersPage() {
               onChange={(event) => setRoleFilter(event.target.value)}
             >
               <MenuItem value="ALL">All Roles</MenuItem>
-              <MenuItem value="USER">Users</MenuItem>
+              <MenuItem value="CUSTOMER">Customers</MenuItem>
+              <MenuItem value="STAFF">Staff</MenuItem>
               <MenuItem value="ADMIN">Admins</MenuItem>
+              <MenuItem value="SUPER_ADMIN">Super Admins</MenuItem>
             </TextField>
           </Grid>
         </Grid>
@@ -102,7 +106,7 @@ export default function AdminUsersPage() {
                 <TableCell sx={{ fontWeight: 700 }}>Phone</TableCell>
                 <TableCell sx={{ fontWeight: 700 }}>Verification</TableCell>
                 <TableCell sx={{ fontWeight: 700 }}>Bookings</TableCell>
-                <TableCell sx={{ fontWeight: 700 }}>Role</TableCell>
+                <TableCell sx={{ fontWeight: 700 }}>Role / Branch</TableCell>
                 <TableCell sx={{ fontWeight: 700, textAlign: 'right' }}>Actions</TableCell>
               </TableRow>
             </TableHead>
@@ -122,6 +126,12 @@ export default function AdminUsersPage() {
                     <Typography variant="body2" sx={{ fontWeight: 800 }}>
                       {user.role}
                     </Typography>
+                    {(user.role === 'ADMIN' || user.role === 'STAFF') && (
+                      <TextField select size="small" value={user.branchId || ''} onChange={(event) => assignUserBranch(user.id, event.target.value || null)} SelectProps={{ native: true }} InputLabelProps={{ shrink: true }} sx={{ mt: 1, minWidth: 160 }}>
+                        <option value="">No branch</option>
+                        {branches.map((branch: { id: string; name: string }) => <option key={branch.id} value={branch.id}>{branch.name}</option>)}
+                      </TextField>
+                    )}
                   </TableCell>
                   <TableCell sx={{ textAlign: 'right' }}>
                     <Tooltip title="Delete user">

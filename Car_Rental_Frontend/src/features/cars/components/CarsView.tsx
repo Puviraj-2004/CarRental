@@ -50,6 +50,7 @@ interface CarsViewProps {
   filters: CarFilterInput;
   brands: Brand[];
   fuelTypes: FuelType[];
+  branches: { id: string; name: string; address?: string; active?: boolean }[];
   startDate: string;
   endDate: string;
   onFilterChange: (name: any, val: any) => void;
@@ -70,6 +71,7 @@ export const CarsView: React.FC<CarsViewProps> = ({
   filters,
   brands,
   fuelTypes,
+  branches,
   startDate,
   endDate,
   onFilterChange,
@@ -126,6 +128,7 @@ export const CarsView: React.FC<CarsViewProps> = ({
       typedFilters.brandId,
       typedFilters.modelId,
       typedFilters.fuelTypeId,
+      typedFilters.branchId,
       typedFilters.search,
       startDate,
       endDate,
@@ -134,6 +137,7 @@ export const CarsView: React.FC<CarsViewProps> = ({
     typedFilters.brandId,
     typedFilters.modelId,
     typedFilters.fuelTypeId,
+    typedFilters.branchId,
     typedFilters.search,
     startDate,
     endDate,
@@ -189,6 +193,24 @@ export const CarsView: React.FC<CarsViewProps> = ({
         }}
         sx={filterControlSx}
       />
+
+      <TextField
+        fullWidth
+        select
+        size="small"
+        label="Pickup branch"
+        value={typedFilters.branchId || ''}
+        onChange={(event) => onFilterChange('branchId', event.target.value || undefined)}
+        SelectProps={{ native: true }}
+        InputLabelProps={{ shrink: true }}
+        sx={filterControlSx}
+      >
+        <option value="">All pickup branches</option>
+        {branches.filter((branch) => branch.active !== false).map((branch) => (
+          <option key={branch.id} value={branch.id}>{branch.name}</option>
+        ))}
+        <option value="__unassigned">Unassigned vehicles</option>
+      </TextField>
 
       <Stack spacing={1.5}>
         <TextField

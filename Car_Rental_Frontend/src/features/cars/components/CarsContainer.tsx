@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { useQuery } from '@apollo/client';
+import { gql, useQuery } from '@apollo/client';
 import { useRouter, usePathname, useSearchParams } from 'next/navigation';
 import Box from '@mui/material/Box';
 import CircularProgress from '@mui/material/CircularProgress';
@@ -11,6 +11,8 @@ import { getLocalDateInputValue } from '@/lib/dateUtils';
 import { CarsView } from './CarsView';
 import { GET_BRANDS_QUERY, GET_CARS_QUERY, GET_AVAILABLE_CARS_QUERY, GET_FUEL_TYPES_QUERY } from '../graphql/queries';
 import type { CarFilterInput } from '../hooks/useCar';
+
+const GET_BRANCHES_QUERY = gql`query CarsBranchOptions { branches { id name address active } }`;
 
 // Reinstated the original prop definitions [1]
 export interface CarsContainerProps {
@@ -54,12 +56,14 @@ export const CarsContainer: React.FC<CarsContainerProps> = ({
     const brandId = searchParams.get('brandId') || undefined;
     const modelId = searchParams.get('modelId') || undefined;
     const fuelTypeId = searchParams.get('fuelTypeId') || undefined;
+    const branchId = searchParams.get('branchId') || undefined;
 
     setFilters((prev) => ({
       ...prev,
       brandId,
       modelId,
       fuelTypeId,
+      branchId,
       statusNot: 'UNAVAILABLE',
       search,
     }));
@@ -90,6 +94,7 @@ export const CarsContainer: React.FC<CarsContainerProps> = ({
   const { data: fuelTypesData } = useQuery(GET_FUEL_TYPES_QUERY, {
     fetchPolicy: 'cache-first',
   });
+  const { data: branchesData } = useQuery(GET_BRANCHES_QUERY, { fetchPolicy: 'cache-first' });
 
   // Query A: Executes ONLY when NO dates are selected [1]
   const { 
@@ -104,6 +109,7 @@ export const CarsContainer: React.FC<CarsContainerProps> = ({
         brandId: filters.brandId,
         modelId: filters.modelId,
         fuelTypeId: filters.fuelTypeId,
+        branchId: filters.branchId,
         search: filters.search,
       },
     },
@@ -149,6 +155,7 @@ export const CarsContainer: React.FC<CarsContainerProps> = ({
         if (filters.fuelTypeId && car.fuelType?.id !== filters.fuelTypeId) {
           return false;
         }
+        if (filters.branchId && car.branchId !== filters.branchId) return false;
         return true;
       })
     : rawCars;
@@ -189,6 +196,7 @@ export const CarsContainer: React.FC<CarsContainerProps> = ({
       brandId: undefined,
       modelId: undefined,
       fuelTypeId: undefined,
+      branchId: undefined,
       search: undefined,
     });
   };
@@ -208,6 +216,7 @@ export const CarsContainer: React.FC<CarsContainerProps> = ({
       filters={filters}
       brands={brandsData?.brands || []}
       fuelTypes={fuelTypesData?.fuelTypes || []}
+      branches={branchesData?.branches || []}
       startDate={urlStartDate}
       endDate={urlEndDate}
       onFilterChange={handleFilterChange}

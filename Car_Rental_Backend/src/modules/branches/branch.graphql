@@ -1,0 +1,52 @@
+type Branch {
+  id: ID!
+  name: String!
+  address: String!
+  phone: String!
+  hours: String!
+  active: Boolean!
+}
+type VehicleTransfer {
+  id: ID!
+  carId: ID!
+  fromBranchId: ID!
+  toBranchId: ID!
+  status: String!
+  requestedBy: ID!
+  dispatchedBy: ID
+  receivedBy: ID
+  createdAt: DateTime!
+}
+type FleetMovementEvent {
+  id: ID!
+  carId: ID!
+  transferId: ID
+  actorId: ID!
+  action: String!
+  fromBranchId: ID
+  toBranchId: ID!
+  createdAt: DateTime!
+}
+input BranchInput {
+  name: String!
+  address: String!
+  phone: String!
+  hours: String!
+}
+extend type Car { branchId: ID }
+type DropRule { id: ID! fromBranchId: ID! toBranchId: ID! fee: Float! enabled: Boolean! }
+extend type Booking { pickupBranchId: ID returnBranchId: ID dropFee: Float! }
+extend input CreateBookingInput { pickupBranchId: ID returnBranchId: ID }
+extend type Query {
+  dropRules: [DropRule!]!
+  branches: [Branch!]!
+  vehicleTransfers: [VehicleTransfer!]!
+  fleetMovementEvents(carId: ID!): [FleetMovementEvent!]!
+}
+extend type Mutation {
+  saveDropRule(fromBranchId: ID!, toBranchId: ID!, fee: Float!, enabled: Boolean!): DropRule!
+  saveBranch(id: ID, input: BranchInput!): Branch!
+  assignCarBranch(carId: ID!, branchId: ID!): Boolean!
+  requestVehicleTransfer(carId: ID!, toBranchId: ID!): VehicleTransfer!
+  transitionVehicleTransfer(id: ID!, action: String!): VehicleTransfer!
+}

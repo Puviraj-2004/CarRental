@@ -10,8 +10,15 @@ export const admin: DeepStringify<typeof enAdmin> = {
     closeMenu: "Fermer le menu admin",
     menu: "Menu",
   },
+  sections: { account: "Compte", "overview":"Vue d’ensemble","bookings":"Réservations","fleet":"Parc automobile","attributes":"Attributs des véhicules","people":"Personnes","branches":"Agences","finance":"Finances","policies":"Politiques"},
   menu: {
+    account: "Compte",
+    bookingRules: "Règles de réservation",
+    driverEligibility: "Éligibilité des conducteurs",
+    documentPolicies: "Politiques documentaires",
+    privacySettings: "Confidentialité",
     dashboard: "Tableau de bord",
+    branches: "Agences et transferts",
     vehicles: "Vehicules",
     bookings: "Reservations",
     onlineBookings: "Reservations en ligne",
@@ -24,6 +31,7 @@ export const admin: DeepStringify<typeof enAdmin> = {
     models: "Modeles",
     fuelTypes: "Carburants",
     paymentMethods: "Modes de paiement",
+    configuration: "Configuration et politiques",
     changePassword: "Changer le mot de passe",
   },
   changePassword: {

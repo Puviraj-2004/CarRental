@@ -1,5 +1,14 @@
 enum VerificationStatus {
   PENDING
+  UPLOADED
+  OCR_PROCESSING
+  MANUAL_REVIEW
+  APPROVED
+  REJECTED
+  EXPIRED
+}
+
+enum DocumentReviewDecision {
   APPROVED
   REJECTED
 }
@@ -22,30 +31,10 @@ type Documents {
   status:          VerificationStatus!
   createdAt:       DateTime!
   updatedAt:       DateTime!
-}
-
-type OCRPayload {
-  licenseNumber: String
-  licenseExpiry: String
-  idNumber:      String
-  idExpiry:      String
-  address:       String
-  birthDate:     String
-}
-
-input DocumentsInput {
-  licenseFrontUrl: String!
-  licenseBackUrl:  String!
-  idCardFrontUrl:  String!
-  idCardBackUrl:   String!
-  addressProofUrl: String!
-  
-  licenseNumber:   String
-  licenseExpiry:   String
-  idNumber:        String
-  idExpiry:        String
-  address:         String
-  birthDate:       String
+  ocrProcessorVersion: String
+  ocrConfidence: Float
+  ocrReviewRequired: Boolean!
+  ocrFieldConfidence: JSON
 }
 
 type DocumentReuseStatus {
@@ -53,25 +42,68 @@ type DocumentReuseStatus {
   documents:            Documents
 }
 
+enum DocumentUploadField {
+  LICENSE_FRONT
+  LICENSE_BACK
+  ID_CARD_FRONT
+  ID_CARD_BACK
+  ADDRESS_PROOF
+}
+
+input DocumentUploadRequestInput {
+  field: DocumentUploadField!
+  fileName: String!
+  contentType: String!
+  size: Int!
+}
+
+input PrivateDocumentObjectKeysInput {
+  licenseFrontKey: String!
+  licenseBackKey: String!
+  idCardFrontKey: String!
+  idCardBackKey: String!
+  addressProofKey: String!
+}
+
+type DocumentUploadTarget {
+  field: DocumentUploadField!
+  key: String!
+  uploadUrl: String!
+  expiresAt: DateTime!
+}
+
+type PrivateDocumentReview {
+  id: ID!
+  status: VerificationStatus!
+  licenseFrontDownloadUrl: String!
+  licenseBackDownloadUrl: String!
+  idCardFrontDownloadUrl: String!
+  idCardBackDownloadUrl: String!
+  addressProofDownloadUrl: String!
+  licenseNumber: String
+  licenseExpiry: DateTime
+  age: Int
+  idNumber: String
+  idExpiry: DateTime
+  address: String
+  ocrConfidence: Float
+  ocrProcessedAt: DateTime
+  ocrProcessorVersion: String
+  ocrReviewRequired: Boolean!
+  ocrFieldConfidence: JSON
+}
+
 extend type Query {
   bookingDocuments(bookingId: ID!): Documents
+  privateBookingDocumentReview(bookingId: ID!): PrivateDocumentReview!
   hasApprovedDocuments: DocumentReuseStatus!
 }
 
 extend type Mutation {
-  processDocumentOCR(
-    licenseFrontUrl: String!,
-    licenseBackUrl:  String!,
-    idCardFrontUrl:  String!,
-    idCardBackUrl:   String!,
-    addressProofUrl: String!
-  ): OCRPayload!
-
-  saveBookingDocuments(bookingId: ID!, input: DocumentsInput!, saveToProfile: Boolean!): Documents!
-
+  createDocumentUploadTargets(bookingId: ID!, files: [DocumentUploadRequestInput!]!): [DocumentUploadTarget!]!
+  savePrivateR2BookingDocuments(bookingId: ID!, keys: PrivateDocumentObjectKeysInput!, saveToProfile: Boolean!): Documents!
+  processPrivateBookingDocuments(bookingId: ID!): Documents!
+  reviewPrivateBookingDocuments(bookingId: ID!, decision: DocumentReviewDecision!, reason: String): Documents!
+  correctPrivateBookingDocument(bookingId: ID!, licenseNumber: String, licenseExpiry: DateTime, idNumber: String, idExpiry: DateTime, address: String, reason: String!): Documents!
   reuseDocumentsForBooking(bookingId: ID!): Documents!
-
-  # Maps exactly to client-side admin verify mutation
-  adminVerifyDocuments(userId: ID!, status: VerificationStatus!): Documents!
-  adminVerifyBookingDocuments(bookingId: ID!, status: VerificationStatus!): Documents!
 }

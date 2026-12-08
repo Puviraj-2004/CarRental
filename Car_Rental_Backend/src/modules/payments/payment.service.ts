@@ -10,6 +10,10 @@ import { securityLogger }         from '../../config/logger';
 import { prisma }                 from '../../config/database';
 import { paymentRepository }      from './payment.repository';
 import type { PaymentWithMethod } from '../../prisma/types';
+import {
+  buildBookingEmailData,
+  notificationService,
+} from '../notifications/notification.service';
 
 const getRefundStatus = (
   paidAmount: number,
@@ -107,8 +111,9 @@ export class PaymentService {
 
   getAllPayments(
     pagination?: { page?: number; pageSize?: number },
+    branchId?: string | null,
   ): Promise<PaginatedResult<PaymentWithMethod>> {
-    return paymentRepository.findPaginated(normalizePagination(pagination));
+    return paymentRepository.findPaginated(normalizePagination(pagination), branchId ?? undefined);
   }
 
   // ── Checkout: Configured for Manual Capture Hold [1.1.5, 1.2.1] ─────────────────
@@ -150,18 +155,32 @@ export class PaymentService {
       );
     }
     
-    // Allow retry: delete previous PENDING payment so user can create a new session [1]
+    // Reuse an open pending checkout. This makes repeated button clicks and
+    // client retries idempotent instead of creating multiple Stripe sessions.
     if (existing?.status === PaymentStatus.PENDING) {
+      const priorStripe = getStripeClient();
+      if (priorStripe && existing.stripeId?.startsWith('cs_')) {
+        try {
+          const priorSession = await priorStripe.checkout.sessions.retrieve(existing.stripeId);
+          if (priorSession.status === 'open' && priorSession.url) {
+            return { url: priorSession.url, sessionId: priorSession.id };
+          }
+        } catch (error) {
+          securityLogger.warn('Could not retrieve existing pending checkout; creating a replacement', {
+            bookingId,
+            paymentId: existing.id,
+            error,
+          });
+        }
+      }
       await prisma.payment.delete({ where: { id: existing.id } });
     }
 
-    if (!isAdmin) {
-      if (!booking.documents) { 
-        throw new AppError(
-          'Please attach identity documents to this booking before proceeding to payment.',
-          ErrorCode.BAD_USER_INPUT,
-        );
-      }
+    if (booking.type === BookingType.RENTAL && !booking.documents) {
+      throw new AppError(
+        'Please attach identity documents to this booking before proceeding to payment.',
+        ErrorCode.BAD_USER_INPUT,
+      );
     }
 
     const totalPrice = Number(booking.totalPrice);
@@ -222,6 +241,27 @@ export class PaymentService {
     return { url: session.url, sessionId: session.id };
   }
 
+  async createBookingPaymentLink(bookingId: string, adminId: string): Promise<{ url: string; sessionId: string; emailed: boolean }> {
+    const checkout = await this.createCheckoutSession(bookingId, adminId, true);
+    const booking = await prisma.booking.findUnique({
+      where: { id: bookingId },
+      include: { user: true, car: { include: { model: { include: { brand: true } } } } },
+    });
+    if (!booking) throw new AppError('Booking not found.', ErrorCode.NOT_FOUND);
+
+    // A link is always returned so staff can send it through an approved channel.
+    // Email delivery is only possible when the booking belongs to an account.
+    if (booking.user?.email) {
+      await notificationService.sendPaymentLink(
+        booking.user.email,
+        buildBookingEmailData(booking),
+        checkout.url,
+      );
+      return { ...checkout, emailed: true };
+    }
+    return { ...checkout, emailed: false };
+  }
+
   async adminRecordBookingPayment(input: {
     bookingId: string;
     paymentMethodId: string;
@@ -230,7 +270,7 @@ export class PaymentService {
   }): Promise<PaymentWithMethod> {
     const booking = await prisma.booking.findUnique({
       where: { id: input.bookingId },
-      select: { id: true, type: true },
+      select: { id: true, type: true, totalPrice: true, payment: true },
     });
 
     if (!booking) {
@@ -239,8 +279,20 @@ export class PaymentService {
     if (booking.type === BookingType.COURTESY) {
       throw new AppError('Courtesy bookings do not require payment.', ErrorCode.BAD_USER_INPUT);
     }
-    if (input.amount <= 0) {
-      throw new AppError('Payment amount must be greater than zero.', ErrorCode.BAD_USER_INPUT);
+    const expectedAmount = Number(booking.totalPrice);
+    const receivedAmount = Math.round(input.amount * 100);
+    const expectedAmountInCents = Math.round(expectedAmount * 100);
+    if (receivedAmount !== expectedAmountInCents) {
+      throw new AppError(
+        `Manual payment must settle the booking total of ${expectedAmount.toFixed(2)} exactly.`,
+        ErrorCode.BAD_USER_INPUT,
+      );
+    }
+    if (booking.payment && booking.payment.status !== PaymentStatus.PENDING && booking.payment.status !== PaymentStatus.FAILED) {
+      throw new AppError(
+        'This booking already has a recorded payment. Refunds must be processed separately.',
+        ErrorCode.ALREADY_EXISTS,
+      );
     }
 
     const method = await prisma.paymentMethod.findUnique({
@@ -437,6 +489,8 @@ export class PaymentService {
         payment_intent: paymentIntentId,
         amount:         Math.round(refundAmount * 100),
         metadata:       { bookingId, policy, initiatedBy: userId, isAdmin: String(isAdmin) },
+      }, {
+        idempotencyKey: `refund:${payment.id}:${Math.round(refundAmount * 100)}`,
       });
 
       securityLogger.info('Stripe cancellation refund issued', {
@@ -498,6 +552,8 @@ export class PaymentService {
     await stripe.refunds.create({
       payment_intent: paymentIntentId,
       metadata:       { bookingId, reason: 'admin_rejection' },
+    }, {
+      idempotencyKey: `refund:${payment.id}:rejection:full`,
     });
 
     securityLogger.info('Stripe rejection refund issued', {
@@ -571,6 +627,8 @@ export class PaymentService {
     await stripe.refunds.create({
       payment_intent: paymentIntentId,
       metadata:       { bookingId: payment.bookingId },
+    }, {
+      idempotencyKey: `refund:${payment.id}:full`,
     });
 
     securityLogger.info('Stripe refund issued', { paymentId, paymentIntentId });

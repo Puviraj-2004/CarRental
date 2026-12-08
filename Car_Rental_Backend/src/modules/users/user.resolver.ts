@@ -1,12 +1,9 @@
-import { VerificationStatus, Role } from '@prisma/client';
-
+import { Role } from '@prisma/client';
 import { isAuthenticated } from '../../core/middleware/auth.middleware';
-import { isAdmin }         from '../../core/middleware/admin.middleware';
-import { GraphQLContext }  from '../../graphql/context';
-import {
-  userService,
-  DocumentsInput,
-} from './user.service';
+import { isAdmin, isSuperAdmin } from '../../core/middleware/admin.middleware';
+import { GraphQLContext } from '../../graphql/context';
+import { userService } from './user.service';
+import { privacyService } from './privacy.service';
 import type { Resolvers, QueryUsersArgs } from '../../graphql/__generated__/types';
 
 export const userResolvers: Partial<Resolvers> = {
@@ -14,141 +11,54 @@ export const userResolvers: Partial<Resolvers> = {
     fullName: (parent: { email?: string | null }) => parent.email?.split('@')[0] ?? null,
     phoneNumber: (parent) => parent.phoneNumber ?? null,
   },
-
-  Documents: {
-    licenseExpiry: (parent) => parent.licenseExpiry ?? null,
-    idExpiry:      (parent) => parent.idExpiry      ?? null,
-    createdAt:     (parent) => parent.createdAt,
-    updatedAt:     (parent) => parent.updatedAt,
-  },
-
   Query: {
-    me: (_: unknown, __: Record<string, never>, ctx: GraphQLContext) => {
+    me: (_parent, _args, ctx: GraphQLContext) => {
       isAuthenticated(ctx);
       return userService.getCurrentUser(ctx.userId!);
     },
-
-    user: (_: unknown, { id }: { id: string }, ctx: GraphQLContext) => {
+    user: (_parent, { id }: { id: string }, ctx: GraphQLContext) => {
       isAdmin(ctx);
       return userService.getUserById(id);
     },
-
-    users: (_: unknown, { pagination }: QueryUsersArgs, ctx: GraphQLContext) => {
+    users: (_parent, { pagination }: QueryUsersArgs, ctx: GraphQLContext) => {
       isAdmin(ctx);
-      return userService.getAllUsers(
-        pagination != null
-          ? {
-              page:     pagination.page     ?? undefined,
-              pageSize: pagination.pageSize ?? undefined,
-              search:   pagination.search   ?? undefined,
-            }
-          : undefined,
-      );
+      return userService.getAllUsers(pagination ? {
+        page: pagination.page ?? undefined,
+        pageSize: pagination.pageSize ?? undefined,
+        search: pagination.search ?? undefined,
+      } : undefined);
     },
-
-    myDocuments: (_: unknown, __: Record<string, never>, ctx: GraphQLContext) => {
-      isAuthenticated(ctx);
-      return userService.getMyDocuments(ctx.userId!);
-    },
-
-    isEmailAvailable: (_: unknown, { email }: { email: string }) =>
-      userService.isEmailAvailable(email),
-
-    hasApprovedDocuments: (
-      _: unknown,
-      __: Record<string, never>,
-      ctx: GraphQLContext,
-    ) => {
-      isAuthenticated(ctx);
-      return userService.hasApprovedDocuments(ctx.userId!);
-    },
+    isEmailAvailable: (_parent, { email }: { email: string }) => userService.isEmailAvailable(email),
+    myPrivacyRequests: (_parent, _args, ctx: GraphQLContext) => { isAuthenticated(ctx); return ctx.prisma.privacyRequest.findMany({ where: { userId: ctx.userId! }, orderBy: { requestedAt: 'desc' } }); },
+    myPrivacyConsents: (_parent, _args, ctx: GraphQLContext) => { isAuthenticated(ctx); return privacyService.listConsents(ctx.userId!); },
+    exportMyData: (_parent, _args, ctx: GraphQLContext) => { isAuthenticated(ctx); return privacyService.exportUser(ctx.userId!); },
+    privacyRequests: (_parent, { status }: { status?: string | null }, ctx: GraphQLContext) => { isAdmin(ctx); return ctx.prisma.privacyRequest.findMany({ where: status ? { status: status as any } : undefined, orderBy: { requestedAt: 'desc' }, take: 200 }); },
   },
-
   Mutation: {
-    updateMyProfile: (
-      _: unknown,
-      { input }: { input: { phoneNumber?: string | null } },
-      ctx: GraphQLContext,
-    ) => {
+    updateMyProfile: (_parent, { input }: { input: { phoneNumber?: string | null } }, ctx: GraphQLContext) => {
       isAuthenticated(ctx);
-      return userService.updateMyProfile(ctx.userId!, {
-        phoneNumber: input.phoneNumber ?? null,
-      });
+      return userService.updateMyProfile(ctx.userId!, { phoneNumber: input.phoneNumber ?? null });
     },
-
-    changePassword: (
-      _: unknown,
-      { currentPassword, newPassword }: {
-        currentPassword: string;
-        newPassword:     string;
-      },
-      ctx: GraphQLContext,
-    ) => {
+    changePassword: (_parent, { currentPassword, newPassword }: { currentPassword: string; newPassword: string }, ctx: GraphQLContext) => {
       isAuthenticated(ctx);
-      return userService.changePassword(
-        ctx.userId!,
-        currentPassword,
-        newPassword,
-      );
+      return userService.changePassword(ctx.userId!, currentPassword, newPassword);
     },
-
-    updateUserRole: (
-      _: unknown,
-      { id, role }: { id: string; role: Role },
-      ctx: GraphQLContext,
-    ) => {
-      isAdmin(ctx);
-      return userService.updateUserRole(id, role);
+    updateUserRole: (_parent, { id, role }: { id: string; role: Role }, ctx: GraphQLContext) => {
+      isSuperAdmin(ctx);
+      return userService.updateUserRole(id, role, ctx.userId!);
     },
-
-    deleteUser: async (
-      _: unknown,
-      { id }: { id: string },
-      ctx: GraphQLContext,
-    ) => {
+    assignUserBranch: (_parent, { userId, branchId }: { userId: string; branchId?: string | null }, ctx: GraphQLContext) => {
+      isSuperAdmin(ctx);
+      return userService.assignUserBranch(userId, branchId ?? null, ctx.userId!);
+    },
+    deleteUser: async (_parent, { id }: { id: string }, ctx: GraphQLContext) => {
       isAdmin(ctx);
       await userService.deleteUser(id);
       return true;
     },
-
-    saveDocuments: (
-      _: unknown,
-      { input }: { input: { [K in keyof DocumentsInput]: DocumentsInput[K] | null } },
-      ctx: GraphQLContext,
-    ) => {
-      isAuthenticated(ctx);
-      const normalized: DocumentsInput = {
-        licenseFrontFile: input.licenseFrontFile ?? undefined,
-        licenseBackFile:  input.licenseBackFile  ?? undefined,
-        idCardFrontFile:  input.idCardFrontFile  ?? undefined,
-        idCardBackFile:   input.idCardBackFile   ?? undefined,
-        addressProofFile: input.addressProofFile ?? undefined,
-        licenseNumber:    input.licenseNumber    ?? undefined,
-        licenseExpiry:    input.licenseExpiry    ?? undefined,
-        age:              input.age              ?? undefined,
-        idNumber:         input.idNumber         ?? undefined,
-        idExpiry:         input.idExpiry         ?? undefined,
-        address:          input.address          ?? undefined,
-      };
-      return userService.saveDocuments(ctx.userId!, normalized);
-    },
-
-    adminVerifyDocuments: (
-      _: unknown,
-      { userId, status }: { userId: string; status: VerificationStatus },
-      ctx: GraphQLContext,
-    ) => {
-      isAdmin(ctx);
-      return userService.adminVerifyDocuments(userId, status);
-    },
-
-    reuseDocumentsForBooking: (
-      _: unknown,
-      { bookingId }: { bookingId: string },
-      ctx: GraphQLContext,
-    ) => {
-      isAuthenticated(ctx);
-      return userService.reuseDocumentsForBooking(ctx.userId!, bookingId);
-    },
+    requestDataExport: (_parent, _args, ctx: GraphQLContext) => { isAuthenticated(ctx); return privacyService.request(ctx.userId!, 'EXPORT'); },
+    requestAccountErasure: (_parent, _args, ctx: GraphQLContext) => { isAuthenticated(ctx); return privacyService.request(ctx.userId!, 'ERASURE'); },
+    recordPrivacyConsent: (_parent, { purpose, legalBasis, policyVersion, granted }: { purpose: string; legalBasis: string; policyVersion: string; granted: boolean }, ctx: GraphQLContext) => { isAuthenticated(ctx); return privacyService.recordConsent(ctx.userId!, purpose, legalBasis, policyVersion, granted); },
+    processAccountErasure: (_parent, { userId, requestId }: { userId: string; requestId: string }, ctx: GraphQLContext) => { isSuperAdmin(ctx); return privacyService.eraseUser(userId, requestId, ctx.userId!); },
   },
 };

@@ -13,7 +13,7 @@ const ACTIVE_BOOKING_STATUSES = [
   BookingStatus.ONGOING,
 ] as const;
 
-const USER_INCLUDE = { documents: true, bookings: true } as const;
+const USER_INCLUDE = { documents: true, bookings: true, branch: true } as const;
 
 export class UserRepository {
   // ── User queries ──────────────────────────────────────────────────────────
@@ -63,6 +63,7 @@ export class UserRepository {
       phoneNumber?:   string | null;
       role?:          Role;
       documentId?:    string | null; 
+      branchId?:      string | null;
     },
   ): Promise<UserWithRelations> {
     return prisma.user.update({
@@ -70,6 +71,10 @@ export class UserRepository {
       data,
       include: USER_INCLUDE,
     });
+  }
+
+  findBranch(id: string) {
+    return prisma.branch.findUnique({ where: { id }, select: { id: true, active: true } });
   }
 
   deleteUser(id: string) {

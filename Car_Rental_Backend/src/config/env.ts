@@ -16,19 +16,24 @@ const rules: EnvRule[] = [
   { key: 'COMPANY_EMAIL',   required: true, description: 'Company contact email' },
 
   { key: 'FRONTEND_URL', required: false, requiredInProd: true, description: 'Frontend origin for CORS' },
-  { key: 'RESEND_API_KEY', required: false, requiredInProd: true, description: 'Resend API key for transactional email' },
+  { key: 'RESEND_API_KEY', required: false, requiredInProd: false, description: 'Resend API key for transactional email' },
 
   { key: 'REDIS_URL',  required: false, description: 'Redis connection URL (alternative to REDIS_HOST)' },
   { key: 'REDIS_HOST', required: false, description: 'Redis host (alternative to REDIS_URL)' },
 
-  { key: 'GEMINI_API_KEY',        required: false, warnIfMissing: true, description: 'Google Gemini API key (OCR disabled if absent)' },
-  { key: 'STRIPE_SECRET_KEY',     required: false, requiredInProd: true, warnIfMissing: true, description: 'Stripe secret key (payments disabled if absent)' },
-  { key: 'STRIPE_WEBHOOK_SECRET', required: false, requiredInProd: true, warnIfMissing: true, description: 'Stripe webhook secret (webhook disabled if absent)' },
-  { key: 'CLOUDINARY_URL', required: false, warnIfMissing: true, description: 'Cloudinary URL (uploads disabled if absent)' },
+  { key: 'STRIPE_SECRET_KEY',     required: false, requiredInProd: false, warnIfMissing: true, description: 'Stripe secret key (payments disabled if absent)' },
+  { key: 'STRIPE_WEBHOOK_SECRET', required: false, requiredInProd: false, warnIfMissing: true, description: 'Stripe webhook secret (webhook disabled if absent)' },
+  { key: 'R2_ACCOUNT_ID', required: false, warnIfMissing: true, description: 'Cloudflare R2 account ID (private storage disabled if absent)' },
+  { key: 'R2_ACCESS_KEY_ID', required: false, warnIfMissing: true, description: 'Cloudflare R2 access key ID' },
+  { key: 'R2_SECRET_ACCESS_KEY', required: false, warnIfMissing: true, description: 'Cloudflare R2 secret access key' },
+  { key: 'R2_DOCUMENTS_BUCKET', required: false, warnIfMissing: true, description: 'Private R2 documents bucket' },
+  { key: 'GOOGLE_DOCUMENT_AI_PROJECT_ID', required: false, warnIfMissing: true, description: 'Google Document AI EU project ID (OCR disabled if absent)' },
+  { key: 'METRICS_TOKEN', required: false, requiredInProd: true, description: 'Token protecting production metrics' },
 ];
 
 export function validateEnv(): void {
   const isProduction = process.env.NODE_ENV === 'production';
+  const mailTransport = (process.env.MAIL_TRANSPORT || 'resend').trim().toLowerCase();
   const errors: string[] = [];
   const warnings: string[] = [];
 
@@ -36,6 +41,7 @@ export function validateEnv(): void {
     const value = (process.env[rule.key] || '').trim();
     const isMissing = !value;
 
+    if (rule.key === 'RESEND_API_KEY' && mailTransport === 'smtp') continue;
     if (rule.required && isMissing) {
       errors.push(`  ✖ ${rule.key} — ${rule.description}`);
     } else if (rule.requiredInProd && isProduction && isMissing) {
@@ -52,6 +58,13 @@ export function validateEnv(): void {
     if (!hasRedis) {
       errors.push('  ✖ REDIS_URL or REDIS_HOST — required in production for rate limiting and CSRF');
     }
+    if (!(process.env.FRONTEND_URL || '').trim().startsWith('https://')) {
+      errors.push('  ✖ FRONTEND_URL — must use HTTPS in production');
+    }
+    if ((process.env.REQUIRE_PAYMENTS || '').trim().toLowerCase() === 'true') {
+      if (!(process.env.STRIPE_SECRET_KEY || '').trim()) errors.push('  ✖ STRIPE_SECRET_KEY — required when REQUIRE_PAYMENTS=true');
+      if (!(process.env.STRIPE_WEBHOOK_SECRET || '').trim()) errors.push('  ✖ STRIPE_WEBHOOK_SECRET — required when REQUIRE_PAYMENTS=true');
+    }
   }
 
   const jwtSecret = (process.env.JWT_SECRET || '').trim();
@@ -63,6 +76,13 @@ export function validateEnv(): void {
   const taxRate = Number(taxRateRaw);
   if (!Number.isFinite(taxRate) || taxRate < 0 || taxRate > 1) {
     errors.push('  ✖ APP_TAX_RATE — must be a decimal between 0 and 1, for example 0.20 for 20% VAT');
+  }
+
+  if (!['resend', 'smtp'].includes(mailTransport)) {
+    errors.push('  ✖ MAIL_TRANSPORT — must be either resend or smtp');
+  }
+  if (mailTransport === 'smtp' && !(process.env.SMTP_HOST || '').trim()) {
+    errors.push('  ✖ SMTP_HOST — required when MAIL_TRANSPORT=smtp');
   }
 
   if (warnings.length > 0) {
@@ -91,6 +111,7 @@ export const env = {
   frontendUrl: (process.env.FRONTEND_URL || 'http://localhost:3000').trim(),
   backendUrl:  (process.env.BACKEND_URL  || 'http://localhost:4000').trim(),
   logLevel:    process.env.LOG_LEVEL || 'debug',
+  metricsToken: (process.env.METRICS_TOKEN || '').trim(),
 
   appTimezone: (process.env.APP_TIMEZONE || 'Europe/Paris').trim(),
   appLocale:   (process.env.APP_LOCALE   || 'fr-FR').trim(),
@@ -111,18 +132,29 @@ export const env = {
   redisPort:     parseInt(process.env.REDIS_PORT     || '6379', 10),
   redisPassword: (process.env.REDIS_PASSWORD || '').trim(),
 
-  cloudinaryCloudName: (process.env.CLOUDINARY_CLOUD_NAME || '').replace(/"/g, '').trim(),
-  cloudinaryApiKey:    (process.env.CLOUDINARY_API_KEY    || '').replace(/"/g, '').trim(),
-  cloudinaryApiSecret: (process.env.CLOUDINARY_API_SECRET || '').replace(/"/g, '').trim(),
-  cloudinaryUrl:       (process.env.CLOUDINARY_URL        || '').trim(),
+  r2AccountId:        (process.env.R2_ACCOUNT_ID || '').trim(),
+  r2AccessKeyId:      (process.env.R2_ACCESS_KEY_ID || '').trim(),
+  r2SecretAccessKey:  (process.env.R2_SECRET_ACCESS_KEY || '').trim(),
+  r2DocumentsBucket:  (process.env.R2_DOCUMENTS_BUCKET || '').trim(),
+  r2PublicBucket:     (process.env.R2_PUBLIC_BUCKET || '').trim(),
+  r2PublicBaseUrl:    (process.env.R2_PUBLIC_BASE_URL || '').replace(/\/$/, '').trim(),
+  r2SignedUrlTtlSeconds: parseInt(process.env.R2_SIGNED_URL_TTL_SECONDS || '300', 10),
 
   stripeSecretKey:     (process.env.STRIPE_SECRET_KEY     || '').trim(),
   stripeWebhookSecret: (process.env.STRIPE_WEBHOOK_SECRET || '').trim(),
 
   resendApiKey: (process.env.RESEND_API_KEY || '').trim(),
   resendFrom:   (process.env.RESEND_FROM || 'onboarding@resend.dev').trim(),
+  mailTransport: (process.env.MAIL_TRANSPORT || 'resend').trim().toLowerCase() as 'resend' | 'smtp',
+  smtpHost:      (process.env.SMTP_HOST || '').trim(),
+  smtpPort:      parseInt(process.env.SMTP_PORT || '587', 10),
+  smtpSecure:    (process.env.SMTP_SECURE || 'false').trim().toLowerCase() === 'true',
+  mailFrom:      (process.env.MAIL_FROM || process.env.RESEND_FROM || 'onboarding@resend.dev').trim(),
 
-  geminiApiKey: (process.env.GEMINI_API_KEY || '').trim(),
+  googleDocumentAiProjectId: (process.env.GOOGLE_DOCUMENT_AI_PROJECT_ID || '').trim(),
+  googleDocumentAiLocation: (process.env.GOOGLE_DOCUMENT_AI_LOCATION || 'eu').trim(),
+  googleDocumentAiProcessorId: (process.env.GOOGLE_DOCUMENT_AI_PROCESSOR_ID || '').trim(),
+  googleDocumentAiServiceAccountBase64: (process.env.GOOGLE_DOCUMENT_AI_SERVICE_ACCOUNT_JSON_BASE64 || '').trim(),
     // Booking timing
   reservationHoldMinutes:         parseInt(process.env.RESERVATION_HOLD_MINUTES          || '60',   10),
   paymentExpiryHours:             parseInt(process.env.PAYMENT_EXPIRY_HOURS              || '24',   10),

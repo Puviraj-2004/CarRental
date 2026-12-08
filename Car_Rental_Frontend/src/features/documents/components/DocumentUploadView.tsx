@@ -70,7 +70,7 @@ const UploadBox: React.FC<UploadBoxProps> = ({
         <input
           ref={inputRef}
           type="file"
-          accept="image/*,application/pdf"
+          accept="image/jpeg,image/png,application/pdf"
           onChange={onFileChange}
           disabled={disabled}
           style={{ display: 'none' }}
@@ -286,8 +286,8 @@ export const DocumentUploadView: React.FC<DocumentUploadViewProps> = ({
         </Typography>
         <Typography variant="body1" sx={{ color: 'text.secondary' }}>
           {phase === 'upload' 
-            ? 'Please upload clear photos of the documents to trigger the AI scanner.' 
-            : 'Please verify and correct the information below extracted by our AI.'}
+            ? 'Please upload clear JPG, PNG, or PDF documents. OCR assists our staff, who will complete the final verification.'
+            : 'Your details are being verified by our team.'}
         </Typography>
       </Box>
 
@@ -600,10 +600,10 @@ export const DocumentUploadView: React.FC<DocumentUploadViewProps> = ({
                   {loading ? (
                     <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
                       <CircularProgress size={20} color="inherit" />
-                      <Typography variant="body2" sx={{ fontWeight: 700 }}>Uploading & Scanning...</Typography>
+                      <Typography variant="body2" sx={{ fontWeight: 700 }}>Uploading & processing securely...</Typography>
                     </Box>
                   ) : (
-                    'Upload & Run AI Scan'
+                    'Upload & submit for verification'
                   )}
                 </Button>
               ) : (

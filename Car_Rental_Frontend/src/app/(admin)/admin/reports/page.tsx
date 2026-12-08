@@ -61,7 +61,12 @@ const GET_ADMIN_REPORTS_QUERY = gql`
   }
 `;
 
-const money = (value: number) => `${Number(value || 0).toFixed(2)} EUR`;
+const finiteNumber = (value: unknown): number => {
+  const parsed = typeof value === 'number' ? value : Number(value);
+  return Number.isFinite(parsed) ? parsed : 0;
+};
+
+const money = (value: unknown) => `${finiteNumber(value).toFixed(2)} EUR`;
 
 const MetricCard = ({ label, value, caption }: { label: string; value: string; caption?: string }) => (
   <Card variant="outlined" sx={{ p: 2.5, borderRadius: '8px', height: '100%' }}>
@@ -79,13 +84,13 @@ const MetricCard = ({ label, value, caption }: { label: string; value: string; c
   </Card>
 );
 
-const BreakdownRow = ({ label, value }: { label: string; value: number }) => (
+const BreakdownRow = ({ label, value }: { label: string; value: number | string | null | undefined }) => (
   <Box sx={{ display: 'flex', justifyContent: 'space-between', gap: 2, py: 1 }}>
     <Typography variant="body2" color="text.secondary" sx={{ fontWeight: 700 }}>
       {label}
     </Typography>
     <Typography variant="body2" sx={{ fontWeight: 900 }}>
-      {value}
+      {finiteNumber(value).toLocaleString()}
     </Typography>
   </Box>
 );
@@ -207,7 +212,7 @@ export default function AdminReportsPage() {
                 <Typography variant="h6" sx={{ fontWeight: 900, mb: 2 }}>Booking Statuses</Typography>
                 {Object.entries(reports.bookingStatuses).map(([label, value]) => (
                   <React.Fragment key={label}>
-                    <BreakdownRow label={label.toUpperCase()} value={Number(value)} />
+                    <BreakdownRow label={label.toUpperCase()} value={value as number | null} />
                     <Divider />
                   </React.Fragment>
                 ))}

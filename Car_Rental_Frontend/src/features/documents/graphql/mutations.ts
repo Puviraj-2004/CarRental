@@ -1,33 +1,28 @@
 import { gql } from '@apollo/client';
 
-export const PROCESS_DOCUMENT_OCR_MUTATION = gql`
-  mutation ProcessDocumentOCR(
-    $licenseFrontUrl: String!,
-    $licenseBackUrl: String!,
-    $idCardFrontUrl: String!,
-    $idCardBackUrl: String!,
-    $addressProofUrl: String!
-  ) {
-    processDocumentOCR(
-      licenseFrontUrl: $licenseFrontUrl,
-      licenseBackUrl: $licenseBackUrl,
-      idCardFrontUrl: $idCardFrontUrl,
-      idCardBackUrl: $idCardBackUrl,
-      addressProofUrl: $addressProofUrl
-    ) {
-      licenseNumber
-      licenseExpiry
-      idNumber
-      idExpiry
-      address
-      birthDate
+export const CREATE_DOCUMENT_UPLOAD_TARGETS_MUTATION = gql`
+  mutation CreateDocumentUploadTargets($bookingId: ID!, $files: [DocumentUploadRequestInput!]!) {
+    createDocumentUploadTargets(bookingId: $bookingId, files: $files) {
+      field
+      key
+      uploadUrl
+      expiresAt
     }
   }
 `;
 
-export const SAVE_BOOKING_DOCUMENTS_MUTATION = gql`
-  mutation SaveBookingDocuments($bookingId: ID!, $input: DocumentsInput!, $saveToProfile: Boolean!) {
-    saveBookingDocuments(bookingId: $bookingId, input: $input, saveToProfile: $saveToProfile) {
+export const SAVE_PRIVATE_R2_BOOKING_DOCUMENTS_MUTATION = gql`
+  mutation SavePrivateR2BookingDocuments($bookingId: ID!, $keys: PrivateDocumentObjectKeysInput!, $saveToProfile: Boolean!) {
+    savePrivateR2BookingDocuments(bookingId: $bookingId, keys: $keys, saveToProfile: $saveToProfile) {
+      id
+      status
+    }
+  }
+`;
+
+export const PROCESS_PRIVATE_BOOKING_DOCUMENTS_MUTATION = gql`
+  mutation ProcessPrivateBookingDocuments($bookingId: ID!) {
+    processPrivateBookingDocuments(bookingId: $bookingId) {
       id
       status
     }

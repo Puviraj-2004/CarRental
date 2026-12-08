@@ -84,6 +84,21 @@ export function bookingConfirmedEmail(
   };
 }
 
+export function bookingPaymentLinkEmail(
+  data: BookingEmailData,
+  paymentUrl: string,
+): { subject: string; html: string } {
+  return {
+    subject: `Lien de paiement — ${env.companyName}`,
+    html: layout(`
+      <p style="color:#374151">Votre réservation est prête. Utilisez le lien sécurisé ci-dessous pour régler votre location.</p>
+      ${bookingTable(data)}
+      <p><a href="${paymentUrl}" style="display:inline-block;padding:12px 18px;background:#1d4ed8;color:#fff;border-radius:6px;text-decoration:none">Payer en toute sécurité</a></p>
+      <p style="font-size:12px;color:#6b7280">Ne transférez pas ce lien. Il est associé à votre réservation.</p>
+    `),
+  };
+}
+
 export function bookingCancelledEmail(
   data: BookingEmailData,
 ): { subject: string; html: string } {

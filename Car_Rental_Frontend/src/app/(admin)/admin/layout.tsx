@@ -13,32 +13,31 @@ import IconButton from '@mui/material/IconButton';
 import Stack from '@mui/material/Stack';
 import Toolbar from '@mui/material/Toolbar';
 import Typography from '@mui/material/Typography';
-import { getSession, signOut } from 'next-auth/react';
-import { useMutation } from '@apollo/client';
-import { LOGOUT_MUTATION } from '@/features/auth/graphql/mutations';
+import { signOut } from 'next-auth/react';
 import { AdminNavigation, AdminSidebar } from '@/components/layout/AdminSidebar/AdminSidebar';
 import { LanguageSwitcher } from '@/components/layout/LanguageSwitcher';
 import { LogoutConfirmDialog } from '@/components/layout/LogoutConfirmDialog';
 import { useLanguage } from '@/lib/LanguageContext';
 
+// Admin screens depend on authenticated client-side Apollo queries. Keep this
+// route group dynamic so those queries are not executed during static export.
+export const dynamic = 'force-dynamic';
+
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
   const { t } = useLanguage();
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [logoutMutation, { loading: loggingOut }] = useMutation(LOGOUT_MUTATION);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [logoutDialogOpen, setLogoutDialogOpen] = useState(false);
+  const [loggingOut, setLoggingOut] = useState(false);
 
   const closeDrawer = () => setMobileOpen(false);
 
   const handleLogout = async (): Promise<void> => {
+    setLoggingOut(true);
     try {
-      const session = await getSession();
-      if (session?.refreshToken) {
-        await logoutMutation({ variables: { refreshToken: session.refreshToken } });
-      }
-    } catch (err) {
-      console.error('Logout mutation failed', err);
     } finally {
       await signOut({ callbackUrl: '/' });
+      setLoggingOut(false);
     }
   };
 
@@ -85,7 +84,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
   );
 
   return (
-    <Box sx={{ display: 'flex', minHeight: '100vh', bgcolor: 'background.default' }}>
+    <Box sx={{ display: 'flex', minHeight: '100dvh', bgcolor: 'background.default' }}>
       <AppBar
         position="fixed"
         elevation={0}
@@ -93,6 +92,8 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         sx={{
           display: { lg: 'none' },
           bgcolor: 'background.paper',
+          borderTop: '3px solid',
+          borderTopColor: 'primary.main',
           zIndex: 1100,
         }}
       >
@@ -134,22 +135,24 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
         {drawerContent}
       </Drawer>
 
-      <AdminSidebar />
+      <AdminSidebar collapsed={sidebarCollapsed} onToggle={() => setSidebarCollapsed(value => !value)} />
 
       <Box
         component="main"
         sx={{
           flexGrow: 1,
           minWidth: 0,
-          width: { lg: 'calc(100% - var(--admin-sidebar-width, 248px))' },
-          ml: { lg: 'var(--admin-sidebar-width, 248px)' },
+          width: { lg: sidebarCollapsed ? 'calc(100% - 64px)' : 'calc(100% - 248px)' },
+          ml: { lg: sidebarCollapsed ? '64px' : '248px' },
           px: { xs: 2, sm: 3, lg: 4 },
           py: { xs: 2, lg: 4 },
           pt: { xs: '76px', lg: 4 },
           transition: 'margin-left 0.2s ease, width 0.2s ease',
         }}
       >
-        {children}
+        <Box sx={{ maxWidth: 1440, mx: 'auto', width: '100%', minWidth: 0 }}>
+          {children}
+        </Box>
       </Box>
 
       <LogoutConfirmDialog

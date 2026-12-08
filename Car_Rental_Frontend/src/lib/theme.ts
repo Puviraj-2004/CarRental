@@ -1,28 +1,40 @@
 'use client';
 
-import { createTheme, Theme } from '@mui/material/styles';
+import { createTheme, responsiveFontSizes, Theme } from '@mui/material/styles';
 
-const fontFamily = 'Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
-const radius = {
-  control: 8,
-  card: 8,
-};
-const color = {
-  primary: '#2563EB',
-  primaryLight: '#DBEAFE',
-  primaryDark: '#1D4ED8',
-  secondary: '#111827',
-  secondaryLight: '#374151',
-  secondaryDark: '#030712',
-  background: '#F8FAFC',
+export const appFontFamily = 'Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+
+export const designTokens = {
+  fontFamily: appFontFamily,
+  breakpoints: {
+    mobile: 0,
+    tablet: 600,
+    desktop: 900,
+  },
+  touchTarget: 44,
+  radius: {
+  control: 12,
+  card: 20,
+  },
+  color: {
+  primary: '#087EAC',
+  primaryLight: '#E0F4FC',
+  primaryDark: '#075685',
+  secondary: '#123F70',
+  secondaryLight: '#346A98',
+  secondaryDark: '#092C51',
+  background: '#F3F8FC',
   paper: '#FFFFFF',
-  textPrimary: '#111827',
-  textSecondary: '#6B7280',
-  divider: '#E5E7EB',
+  textPrimary: '#132F49',
+  textSecondary: '#526B80',
+  divider: '#DCE8F1',
+  },
 };
 
-export const getTheme = (_mode: 'light' | 'dark' = 'light'): Theme =>
-  createTheme({
+const { radius, color } = designTokens;
+
+export const getTheme = (_mode: 'light' | 'dark' = 'light'): Theme => {
+  const theme = createTheme({
     palette: {
       mode: 'light',
       primary: {
@@ -68,7 +80,7 @@ export const getTheme = (_mode: 'light' | 'dark' = 'light'): Theme =>
       },
     },
     typography: {
-      fontFamily,
+      fontFamily: appFontFamily,
       h1: { fontWeight: 750, fontSize: '2.25rem', lineHeight: 1.15, letterSpacing: 0 },
       h2: { fontWeight: 750, fontSize: '1.875rem', lineHeight: 1.2, letterSpacing: 0 },
       h3: { fontWeight: 750, fontSize: '1.5rem', lineHeight: 1.25, letterSpacing: 0 },
@@ -98,6 +110,21 @@ export const getTheme = (_mode: 'light' | 'dark' = 'light'): Theme =>
           '*': {
             boxSizing: 'border-box',
           },
+          'a, button, input, select, textarea': {
+            WebkitTapHighlightColor: 'transparent',
+          },
+          ':focus-visible': {
+            outline: `3px solid ${color.primary}`,
+            outlineOffset: 3,
+          },
+          '::selection': { backgroundColor: '#C6EAF8', color: color.secondaryDark },
+          '@media (prefers-reduced-motion: reduce)': {
+            '*, *::before, *::after': {
+              animationDuration: '0.01ms !important',
+              transitionDuration: '0.01ms !important',
+              scrollBehavior: 'auto !important',
+            },
+          },
         },
       },
       MuiAppBar: {
@@ -118,7 +145,7 @@ export const getTheme = (_mode: 'light' | 'dark' = 'light'): Theme =>
             borderColor: color.divider,
           },
           elevation1: {
-            boxShadow: '0 1px 2px rgba(15, 23, 42, 0.06)',
+            boxShadow: '0 4px 20px rgba(18, 63, 112, 0.05)',
           },
         },
       },
@@ -127,7 +154,7 @@ export const getTheme = (_mode: 'light' | 'dark' = 'light'): Theme =>
           root: {
             border: `1px solid ${color.divider}`,
             borderRadius: radius.card,
-            boxShadow: '0 1px 2px rgba(15, 23, 42, 0.06)',
+            boxShadow: '0 4px 20px rgba(18, 63, 112, 0.05)',
             backgroundImage: 'none',
           },
         },
@@ -138,13 +165,13 @@ export const getTheme = (_mode: 'light' | 'dark' = 'light'): Theme =>
         },
         styleOverrides: {
           root: {
-            minHeight: 44,
+            minHeight: designTokens.touchTarget,
             borderRadius: radius.control,
             padding: '8px 14px',
             boxShadow: 'none',
           },
           sizeLarge: {
-            minHeight: 44,
+            minHeight: designTokens.touchTarget,
             padding: '10px 16px',
           },
           contained: {
@@ -152,6 +179,10 @@ export const getTheme = (_mode: 'light' | 'dark' = 'light'): Theme =>
             '&:hover': {
               boxShadow: 'none',
             },
+          },
+          containedPrimary: {
+            background: `linear-gradient(120deg, ${color.primaryDark}, ${color.primary})`,
+            '&:hover': { background: color.primaryDark },
           },
           outlined: {
             borderColor: '#D1D5DB',
@@ -162,6 +193,8 @@ export const getTheme = (_mode: 'light' | 'dark' = 'light'): Theme =>
         styleOverrides: {
           root: {
             borderRadius: radius.control,
+            minWidth: 44,
+            minHeight: 44,
           },
         },
       },
@@ -175,7 +208,9 @@ export const getTheme = (_mode: 'light' | 'dark' = 'light'): Theme =>
           root: {
             borderRadius: radius.control,
             backgroundColor: color.paper,
+            minHeight: 48,
           },
+          input: { fontSize: '1rem' },
           notchedOutline: {
             borderColor: '#D1D5DB',
           },
@@ -211,7 +246,7 @@ export const getTheme = (_mode: 'light' | 'dark' = 'light'): Theme =>
       MuiTableCell: {
         styleOverrides: {
           head: {
-            backgroundColor: '#F9FAFB',
+            backgroundColor: '#EDF5FA',
             color: color.secondaryLight,
             fontWeight: 750,
             borderBottom: `1px solid ${color.divider}`,
@@ -225,6 +260,7 @@ export const getTheme = (_mode: 'light' | 'dark' = 'light'): Theme =>
         styleOverrides: {
           root: {
             borderRadius: radius.control,
+            minHeight: 44,
           },
         },
       },
@@ -244,3 +280,6 @@ export const getTheme = (_mode: 'light' | 'dark' = 'light'): Theme =>
       },
     },
   });
+
+  return responsiveFontSizes(theme, { factor: 2 });
+};

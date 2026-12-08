@@ -12,15 +12,13 @@ import { AdminDocumentsView } from './AdminDocumentsView';
 
 export const GET_BOOKING_DOCUMENTS_QUERY = gql`
   query GetBookingDocuments($bookingId: ID!) {
-    bookingDocuments(bookingId: $bookingId) {
+    privateBookingDocumentReview(bookingId: $bookingId) {
       id
-      userId
-      bookingId
-      licenseFrontUrl
-      licenseBackUrl
-      idCardFrontUrl
-      idCardBackUrl
-      addressProofUrl
+      licenseFrontDownloadUrl
+      licenseBackDownloadUrl
+      idCardFrontDownloadUrl
+      idCardBackDownloadUrl
+      addressProofDownloadUrl
       licenseNumber
       licenseExpiry
       age
@@ -28,13 +26,18 @@ export const GET_BOOKING_DOCUMENTS_QUERY = gql`
       idExpiry
       address
       status
+      ocrConfidence
+      ocrProcessedAt
+      ocrProcessorVersion
+      ocrReviewRequired
+      ocrFieldConfidence
     }
   }
 `;
 
 export const ADMIN_VERIFY_DOCUMENTS_MUTATION = gql`
-  mutation AdminVerifyBookingDocuments($bookingId: ID!, $status: VerificationStatus!) {
-    adminVerifyBookingDocuments(bookingId: $bookingId, status: $status) {
+  mutation ReviewPrivateBookingDocuments($bookingId: ID!, $decision: DocumentReviewDecision!, $reason: String) {
+    reviewPrivateBookingDocuments(bookingId: $bookingId, decision: $decision, reason: $reason) {
       id
       status
     }
@@ -51,14 +54,14 @@ export const AdminDocumentsContainer: React.FC<{ bookingId: string }> = ({ booki
     fetchPolicy: 'network-only',
   });
 
-  const [adminVerifyDocuments, { loading: loadingMutation }] = useMutation(
+  const [reviewPrivateBookingDocuments, { loading: loadingMutation }] = useMutation(
     ADMIN_VERIFY_DOCUMENTS_MUTATION
   );
 
-  const handleVerify = async (_userId: string, status: 'APPROVED' | 'REJECTED') => {
+  const handleVerify = async (status: 'APPROVED' | 'REJECTED', reason?: string) => {
     try {
-      await adminVerifyDocuments({
-        variables: { bookingId, status },
+      await reviewPrivateBookingDocuments({
+        variables: { bookingId, decision: status, reason },
       });
       showToast(
         status === 'REJECTED'
@@ -86,7 +89,7 @@ export const AdminDocumentsContainer: React.FC<{ bookingId: string }> = ({ booki
     );
   }
 
-  if (error || !data?.bookingDocuments) {
+  if (error || !data?.privateBookingDocumentReview) {
     return (
       <Box sx={{ p: 3 }}>
         <Alert severity="warning">This customer has not uploaded their verification documents yet [1].</Alert>
@@ -97,7 +100,14 @@ export const AdminDocumentsContainer: React.FC<{ bookingId: string }> = ({ booki
   return (
     <AdminDocumentsView
       t={t}
-      documents={data.bookingDocuments}
+      documents={{
+        ...data.privateBookingDocumentReview,
+        licenseFrontUrl: data.privateBookingDocumentReview.licenseFrontDownloadUrl,
+        licenseBackUrl: data.privateBookingDocumentReview.licenseBackDownloadUrl,
+        idCardFrontUrl: data.privateBookingDocumentReview.idCardFrontDownloadUrl,
+        idCardBackUrl: data.privateBookingDocumentReview.idCardBackDownloadUrl,
+        addressProofUrl: data.privateBookingDocumentReview.addressProofDownloadUrl,
+      }}
       onVerify={handleVerify}
       loading={loadingMutation}
     />

@@ -29,12 +29,13 @@ export const EditCarContainer: React.FC<{ id: string }> = ({ id }) => {
   const { showToast } = useToast();
   const router = useRouter();
   
-  const { executeUpdate, loadingUpdate } = useAdminCars();
+  const { executeUpdate, executeDeleteImage, executeSetPrimary, loadingUpdate } = useAdminCars();
 
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
+  const [photos, setPhotos] = useState<File[]>([]);
 
-  const { data: carData, loading: loadingCar, error: errorCar } = useQuery<GetCarData, { id: string }>(
+  const { data: carData, loading: loadingCar, error: errorCar, refetch: refetchCar } = useQuery<GetCarData, { id: string }>(
     GET_CAR_QUERY,
     { variables: { id } }
   );
@@ -52,15 +53,14 @@ export const EditCarContainer: React.FC<{ id: string }> = ({ id }) => {
     const plateNumber = formData.get('plateNumber') as string;
     const fuelTypeId = (formData.get('fuelTypeId') as string) || null;
     const basePrice = Number(formData.get('basePrice') as string);
-    const primaryImage = formData.get('primaryImage') as File | null;
 
     if (isNaN(basePrice) || basePrice <= 0) {
       setError(t('adminCars.common.invalidPrice'));
       return;
     }
 
-    const hasPrimaryFile = primaryImage && primaryImage.size > 0 && primaryImage.name !== '';
-    if (hasPrimaryFile && primaryImage) {
+    if (photos.length > 12) { setError('Select no more than 12 photos.'); return; }
+    for (const primaryImage of photos) {
       try {
         validateFileExtension(primaryImage.name, 'car_image');
         validateFileMime(primaryImage.type, 'car_image');
@@ -76,7 +76,7 @@ export const EditCarContainer: React.FC<{ id: string }> = ({ id }) => {
         plateNumber,
         fuelTypeId,
         basePrice,
-        primaryImage: hasPrimaryFile ? primaryImage : null,
+        photos,
       });
 
       showToast(t('adminCars.edit.success'), 'success');
@@ -112,6 +112,17 @@ export const EditCarContainer: React.FC<{ id: string }> = ({ id }) => {
       brands={brandsData?.brands || []}
       models={modelsData?.models || []}
       fuelTypes={fuelsData?.fuelTypes || []}
+      photos={photos}
+      setPhotos={setPhotos}
+      onRemoveImage={async imageId => {
+        if (!window.confirm('Remove this vehicle photo?')) return;
+        try { await executeDeleteImage(imageId); await refetchCar(); }
+        catch (err) { setError(err instanceof Error ? err.message : t('common.error')); }
+      }}
+      onSetCover={async imageId => {
+        try { await executeSetPrimary(id, imageId); await refetchCar(); }
+        catch (err) { setError(err instanceof Error ? err.message : t('common.error')); }
+      }}
     />
   );
 };

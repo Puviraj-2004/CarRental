@@ -1,7 +1,6 @@
 'use client';
 
 import React, { useState } from 'react';
-import { useMutation } from '@apollo/client';
 import { alpha } from '@mui/material/styles';
 import AccountCircleRoundedIcon from '@mui/icons-material/AccountCircleRounded';
 import CalendarMonthRoundedIcon from '@mui/icons-material/CalendarMonthRounded';
@@ -32,10 +31,10 @@ import Typography from '@mui/material/Typography';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { signOut, useSession } from 'next-auth/react';
-import { LOGOUT_MUTATION } from '@/features/auth/graphql/mutations';
 import { useLanguage } from '@/lib/LanguageContext';
 import { LanguageSwitcher } from '../LanguageSwitcher';
 import { LogoutConfirmDialog } from '../LogoutConfirmDialog';
+import { isAdminRole } from '@/lib/permissions';
 
 interface NavItem {
   labelKey: string;
@@ -57,12 +56,12 @@ export const Navbar: React.FC = () => {
   const { t } = useLanguage();
   const pathname = usePathname();
   const { data: session, status } = useSession();
-  const [logoutMutation, { loading: loggingOut }] = useMutation(LOGOUT_MUTATION);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [logoutDialogOpen, setLogoutDialogOpen] = useState(false);
+  const [loggingOut, setLoggingOut] = useState(false);
 
   const isAuthenticated = status === 'authenticated';
-  const isAdmin = session?.user?.role === 'ADMIN';
+  const isAdmin = isAdminRole(session?.user?.role);
 
   const visibleNavItems = navItems.filter((item) => {
     if (item.authRequired && !isAuthenticated) return false;
@@ -77,14 +76,11 @@ export const Navbar: React.FC = () => {
   };
 
   const handleLogout = async (): Promise<void> => {
+    setLoggingOut(true);
     try {
-      if (session?.refreshToken) {
-        await logoutMutation({ variables: { refreshToken: session.refreshToken } });
-      }
-    } catch (err) {
-      console.error('Logout mutation failed', err);
     } finally {
       await signOut({ callbackUrl: '/' });
+      setLoggingOut(false);
     }
   };
 
@@ -97,7 +93,7 @@ export const Navbar: React.FC = () => {
         height: { xs: 38, md: 42 },
         borderRadius: 2.5,
         color: '#fff',
-        background: 'linear-gradient(135deg, #0f172a 0%, #2563eb 52%, #60a5fa 100%)',
+        background: 'linear-gradient(135deg, #123F70 0%, #087EAC 65%, #31B5D6 100%)',
         boxShadow: (theme) => `0 14px 34px ${alpha(theme.palette.primary.main, 0.34)}`,
       }}
     >

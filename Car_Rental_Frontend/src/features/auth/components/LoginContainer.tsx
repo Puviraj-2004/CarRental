@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { useLanguage } from '@/lib/LanguageContext';
 import { useIsNativeApp } from '@/features/native/hooks/useIsNativeApp';
 import { LoginView } from './LoginView';
+import { defaultRouteForRole } from '@/lib/permissions';
 
 export const LoginContainer: React.FC = () => {
   const { t } = useLanguage();
@@ -17,7 +18,7 @@ export const LoginContainer: React.FC = () => {
 
   React.useEffect(() => {
     if (!isNativeApp || status !== 'authenticated') return;
-    router.replace(session?.user?.role === 'ADMIN' ? '/admin/dashboard' : '/cars');
+    router.replace(defaultRouteForRole(session?.user?.role));
   }, [isNativeApp, router, session?.user?.role, status]);
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
@@ -41,7 +42,7 @@ export const LoginContainer: React.FC = () => {
       } else {
         if (isNativeApp) {
           const session = await getSession();
-          router.replace(session?.user?.role === 'ADMIN' ? '/admin/dashboard' : '/cars');
+          router.replace(defaultRouteForRole(session?.user?.role));
           return;
         }
 

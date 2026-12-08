@@ -2,7 +2,7 @@ import { readFileSync } from 'fs';
 import { join } from 'path';
 import { gql } from 'graphql-tag';
 import { mergeTypeDefs, mergeResolvers } from '@graphql-tools/merge';
-import { DateTimeResolver } from 'graphql-scalars';
+import { DateTimeResolver, JSONResolver } from 'graphql-scalars';
 import type { Resolvers } from './__generated__/types';
 
 import { userResolvers } from '../modules/users/user.resolver';
@@ -12,6 +12,8 @@ import { bookingResolvers } from '../modules/bookings/booking.resolver';
 import { paymentResolvers } from '../modules/payments/payment.resolver';
 import { documentResolvers } from '../modules/documents/document.resolver'; 
 import { adminResolvers } from '../modules/admin/admin.resolver';
+import { configurationResolvers } from '../modules/configuration/configuration.resolver';
+import { branchResolvers } from '../modules/branches/branch.resolver';
 
 function loadSDL(relativePath: string) {
   const content = readFileSync(join(__dirname, relativePath), 'utf8');
@@ -26,9 +28,11 @@ const bookingTypeDefs  = loadSDL('../modules/bookings/booking.graphql');
 const paymentTypeDefs  = loadSDL('../modules/payments/payment.graphql');
 const documentTypeDefs = loadSDL('../modules/documents/document.graphql'); // <-- Loaded
 const adminTypeDefs    = loadSDL('../modules/admin/admin.graphql');
+const configurationTypeDefs = loadSDL('../modules/configuration/configuration.graphql');
 
 const resolverModules: Resolvers[] = [
-  { DateTime: DateTimeResolver } as unknown as Resolvers,
+  branchResolvers as unknown as Resolvers,
+  { DateTime: DateTimeResolver, JSON: JSONResolver } as unknown as Resolvers,
   authResolvers as unknown as Resolvers,
   userResolvers as unknown as Resolvers,
   carResolvers  as unknown as Resolvers,
@@ -36,9 +40,11 @@ const resolverModules: Resolvers[] = [
   paymentResolvers  as unknown as Resolvers,
   documentResolvers as unknown as Resolvers, // <-- Registered
   adminResolvers as unknown as Resolvers,
+  configurationResolvers as unknown as Resolvers,
 ];
 
 export const typeDefs  = mergeTypeDefs([
+  loadSDL('../modules/branches/branch.graphql'),
   baseTypeDefs, 
   authTypeDefs, 
   userTypeDefs, 
@@ -47,6 +53,7 @@ export const typeDefs  = mergeTypeDefs([
   paymentTypeDefs,
   documentTypeDefs, // <-- Merged [1]
   adminTypeDefs,
+  configurationTypeDefs,
 ]);
 
 export const resolvers = mergeResolvers(resolverModules);

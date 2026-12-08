@@ -1,0 +1,8 @@
+# Fast local frontend mode.
+# Build the frontend once with the command in DEVELOPMENT_ENVIRONMENT.md,
+# then run the generated .next output with next start.
+services:
+  frontend:
+    environment:
+      NODE_ENV: production
+    command: npm start

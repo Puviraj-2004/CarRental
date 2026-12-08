@@ -2,7 +2,7 @@
  * config/mail.ts
  *
  * Single place for all outbound email.
- * Uses Resend (https://resend.com) — no SMTP config needed, just an API key.
+ * Uses Resend in production and can use SMTP for isolated local testing.
  *
  * Without a verified domain: use RESEND_FROM=onboarding@resend.dev
  *   → only delivers to your own Resend account email (dev/testing only).
@@ -15,21 +15,30 @@
  */
 
 import { Resend } from 'resend';
+import nodemailer, { type Transporter } from 'nodemailer';
 import { env } from './env';
 import logger from './logger';
 
 // ─── Client ──────────────────────────────────────────────────────────────────
 
 let resend: Resend | null = null;
+let smtp: Transporter | null = null;
 
-if (env.resendApiKey) {
+if (env.mailTransport === 'smtp') {
+  smtp = nodemailer.createTransport({
+    host: env.smtpHost,
+    port: env.smtpPort,
+    secure: env.smtpSecure,
+  });
+  logger.info('Mail: SMTP client initialised', { host: env.smtpHost, port: env.smtpPort });
+} else if (env.resendApiKey) {
   resend = new Resend(env.resendApiKey);
   logger.info('Mail: Resend client initialised', { from: env.resendFrom });
 } else {
   logger.warn('Mail: RESEND_API_KEY not set — emails will be logged to console in dev, silently skipped in prod');
 }
 
-export const isMailConfigured = (): boolean => !!resend;
+export const isMailConfigured = (): boolean => !!resend || !!smtp;
 
 // ─── Send helper ─────────────────────────────────────────────────────────────
 
@@ -41,6 +50,22 @@ interface SendEmailOptions {
 }
 
 export const sendEmail = async (options: SendEmailOptions): Promise<void> => {
+  if (smtp) {
+    try {
+      await smtp.sendMail({
+        from: env.mailFrom,
+        to: options.to,
+        subject: options.subject,
+        html: options.html,
+        ...(options.replyTo ? { replyTo: options.replyTo } : {}),
+      });
+      return;
+    } catch (error) {
+      logger.error('Mail: SMTP delivery failed', { error });
+      throw new Error('Email send failed through SMTP.');
+    }
+  }
+
   if (!resend) {
     if (env.nodeEnv === 'development') {
       logger.debug('Mail (dev fallback — no Resend key): email not sent', {
@@ -52,7 +77,7 @@ export const sendEmail = async (options: SendEmailOptions): Promise<void> => {
   }
 
   const { error } = await resend.emails.send({
-    from: env.resendFrom,
+    from: env.mailFrom,
     to: options.to,
     subject: options.subject,
     html: options.html,
@@ -60,7 +85,7 @@ export const sendEmail = async (options: SendEmailOptions): Promise<void> => {
   });
 
   if (error) {
-    logger.error('Mail: failed to send email', { to: options.to, subject: options.subject, error });
+    logger.error('Mail: failed to send email', { subject: options.subject, error });
     throw new Error(`Email send failed: ${error.message}`);
   }
 };

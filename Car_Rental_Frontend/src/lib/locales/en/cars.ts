@@ -126,6 +126,13 @@ details: {
 
 export const adminCars = {
   add: {
+    branch: "Branch",
+    branchTitle: "Vehicle location",
+    branchHelp: "Choose the branch that will manage this vehicle and offer it for pickup.",
+    branchLocked: "This vehicle will belong to your assigned branch. Use a transfer to move it later.",
+    branchRequired: "Select an active branch before saving.",
+    branchLoadError: "Branches could not be loaded. Refresh the page to try again.",
+    branchUnavailable: "No assigned active branch is available. Contact your Super Admin.",
     title: "Add New Vehicle",
     subtitle: "Register a new car to the fleet. Handle specifications and primary images.",
     modelId: "Select Vehicle Model",

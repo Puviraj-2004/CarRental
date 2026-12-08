@@ -9,7 +9,9 @@ export interface GraphQLContext {
   prisma: PrismaInstance;
   req: Request;
   res: Response;      
+  requestId: string;
   userId?: string;
   role?: Role;
+  branchId?: string | null;
   loaders: DataLoaders;
 }

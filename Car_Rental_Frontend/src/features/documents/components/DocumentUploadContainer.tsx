@@ -22,10 +22,12 @@ export const DocumentUploadContainer: React.FC<{
   const {
     hasApprovedDocumentsData,
     loadingApprovedDocs,
-    executeOCR,
-    loadingOCR,
+    uploadPrivateDocuments,
+    loadingUpload,
     executeSaveBooking,
     loadingSaveBooking,
+    executeProcessPrivateDocuments,
+    loadingProcessPrivateDocuments,
     executeReuse,
     loadingReuse
   } = useDocuments({ skipApprovedDocuments: adminMode });
@@ -45,7 +47,7 @@ export const DocumentUploadContainer: React.FC<{
   const [addrProof, setAddrProof] = useState<File | null>(null);
 
   const [phase, setPhase] = useState<'upload' | 'review'>('upload');
-  const [uploadedUrls, setUploadedUrls] = useState<any>(null);
+  const [uploadedKeys, setUploadedKeys] = useState<any>(null);
 
   // Form values
   const [licenseNumber, setLicenseNumber] = useState('');
@@ -88,7 +90,7 @@ export const DocumentUploadContainer: React.FC<{
     setShowReuseModal(false);
   };
 
-  // Action: Handle Files OCR Scan
+  // Upload directly to private R2. OCR is a backend-only M1.4 step.
   const handleExtractDetails = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
@@ -100,7 +102,7 @@ export const DocumentUploadContainer: React.FC<{
 
     try {
       setScanInProgress(true);
-      const res = await executeOCR({
+      const keys = await uploadPrivateDocuments(bookingId, {
         licenseFront: licFront,
         licenseBack:  licBack,
         idCardFront:  idFront,
@@ -108,22 +110,17 @@ export const DocumentUploadContainer: React.FC<{
         addressProof: addrProof
       });
 
-      setUploadedUrls(res.urls);
-
-      setLicenseNumber(res.ocr.licenseNumber || '');
-      setLicenseExpiry(res.ocr.licenseExpiry || '');
-      setIdNumber(res.ocr.idNumber || '');
-      setIdExpiry(res.ocr.idExpiry || '');
-      setAddress(res.ocr.address || '');
-      setBirthDate(res.ocr.birthDate || '');
-      setBillIssueDate(new Date().toISOString().split('T')[0]);
-
-      setPhase('review');
-      showToast('AI analysis completed. Please verify the details below.', 'success');
+      setUploadedKeys(keys);
+      if (adminMode) {
+        await executeSaveBooking(bookingId, keys, false);
+        await executeProcessPrivateDocuments(bookingId);
+        showToast('Documents uploaded for secure staff review.', 'success');
+        router.push(returnTo || `/admin/bookings/${bookingId}`);
+      } else {
+        setShowSaveConfirmModal(true);
+      }
     } catch (err) {
-      const message = err instanceof Error ? err.message : '';
-      const isTemporaryOcrIssue = /503|Service Unavailable|high demand|try again later|generativelanguage|gemini/i.test(message);
-      setError(isTemporaryOcrIssue ? t('documents.scan.temporaryUnavailable') : message || t('common.error'));
+      setError(err instanceof Error ? err.message : t('common.error'));
     } finally {
       setScanInProgress(false);
     }
@@ -133,6 +130,12 @@ export const DocumentUploadContainer: React.FC<{
   const handleValidateFormAndPrompt = (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
+
+    if (uploadedKeys) {
+      if (adminMode) void handleFinalSave(false);
+      else setShowSaveConfirmModal(true);
+      return;
+    }
 
     const today = new Date();
     today.setHours(0, 0, 0, 0);
@@ -204,17 +207,11 @@ export const DocumentUploadContainer: React.FC<{
     setError(null);
 
     try {
-      await executeSaveBooking(bookingId, {
-        ...uploadedUrls,
-        licenseNumber,
-        licenseExpiry,
-        idNumber,
-        idExpiry,
-        address,
-        birthDate
-      }, adminMode ? false : userChoseToSaveProfile);
+      if (!uploadedKeys) throw new Error('Secure document upload has not completed.');
+      await executeSaveBooking(bookingId, uploadedKeys, adminMode ? false : userChoseToSaveProfile);
+      await executeProcessPrivateDocuments(bookingId);
 
-      showToast('Documents saved for this booking.', 'success');
+      showToast('Documents submitted for secure manual verification.', 'success');
       router.push(adminMode ? (returnTo || `/admin/bookings/${bookingId}`) : `/booking/${bookingId}/payment`); 
     } catch (err) {
       setError(err instanceof Error ? err.message : t('common.error'));
@@ -238,8 +235,8 @@ export const DocumentUploadContainer: React.FC<{
       t={t}
       onSubmit={phase === 'upload' ? handleExtractDetails : handleValidateFormAndPrompt}
       error={error}
-      loading={scanInProgress || loadingOCR || loadingSaveBooking || loadingReuse}
-      scanInProgress={scanInProgress || loadingOCR}
+      loading={scanInProgress || loadingUpload || loadingSaveBooking || loadingProcessPrivateDocuments || loadingReuse}
+      scanInProgress={scanInProgress || loadingUpload || loadingProcessPrivateDocuments}
       phase={phase}
       setPhase={setPhase}
       

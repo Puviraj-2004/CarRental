@@ -33,26 +33,51 @@ export async function handleStripeWebhook(req: Request, res: Response, prisma: P
 
   securityLogger.info('Webhook event received', { type: event.type });
 
-  switch (event.type) {
-    case 'checkout.session.completed':
-      await handleCheckoutSessionCompleted(event.data.object as Stripe.Checkout.Session, prisma);
-      break;
-    case 'checkout.session.expired':
-      await handleCheckoutSessionExpired(event.data.object as Stripe.Checkout.Session, prisma);
-      break;
-    case 'payment_intent.payment_failed':
-    case 'payment_intent.canceled':
-      await handlePaymentIntentFailed(event.data.object as Stripe.PaymentIntent, prisma, event.type);
-      break;
-    case 'charge.refunded':
-      await handleChargeRefunded(event.data.object as Stripe.Charge, prisma);
-      break;
-    case 'charge.refund.updated':
-    case 'refund.updated':
-      await handleRefundUpdated(event.data.object as Stripe.Refund, prisma);
-      break;
-    default:
-      securityLogger.info(`Unhandled webhook event type: ${event.type}`);
+  // Stripe retries deliveries. Claim the event through the unique eventId
+  // before applying any payment transition so duplicate deliveries are safe.
+  try {
+    await prisma.stripeWebhookEvent.create({
+      data: { eventId: event.id, eventType: event.type },
+    });
+  } catch (error: any) {
+    if (error?.code === 'P2002') {
+      securityLogger.info('Duplicate Stripe webhook acknowledged', {
+        eventId: event.id,
+        type: event.type,
+      });
+      res.json({ received: true, duplicate: true });
+      return;
+    }
+    throw error;
+  }
+
+  try {
+    switch (event.type) {
+      case 'checkout.session.completed':
+        await handleCheckoutSessionCompleted(event.data.object as Stripe.Checkout.Session, prisma);
+        break;
+      case 'checkout.session.expired':
+        await handleCheckoutSessionExpired(event.data.object as Stripe.Checkout.Session, prisma);
+        break;
+      case 'payment_intent.payment_failed':
+      case 'payment_intent.canceled':
+        await handlePaymentIntentFailed(event.data.object as Stripe.PaymentIntent, prisma, event.type);
+        break;
+      case 'charge.refunded':
+        await handleChargeRefunded(event.data.object as Stripe.Charge, prisma);
+        break;
+      case 'charge.refund.updated':
+      case 'refund.updated':
+        await handleRefundUpdated(event.data.object as Stripe.Refund, prisma);
+        break;
+      default:
+        securityLogger.info(`Unhandled webhook event type: ${event.type}`);
+    }
+  } catch (error) {
+    // Do not leave a claimed event permanently suppressed if processing failed;
+    // Stripe must be able to retry it.
+    await prisma.stripeWebhookEvent.deleteMany({ where: { eventId: event.id } });
+    throw error;
   }
 
   res.json({ received: true });

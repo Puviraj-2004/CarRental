@@ -19,10 +19,10 @@ export async function seedAdmin(): Promise<void> {
     data: {
       email,
       password: hashed,
-      role: Role.ADMIN,
+      role: Role.SUPER_ADMIN,
       emailVerified: true,
     },
   });
 
-  console.log(`✓ Admin user created: ${email}`);
+  console.log(`✓ Super Admin user created: ${email}`);
 }

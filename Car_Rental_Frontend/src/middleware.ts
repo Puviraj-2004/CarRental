@@ -1,12 +1,13 @@
 import { withAuth } from "next-auth/middleware";
 import { NextResponse } from "next/server";
+import { defaultRouteForRole, isAdminRole } from "@/lib/permissions";
 
 export default withAuth(
   function middleware(req) {
     const { pathname } = req.nextUrl;
     const token = req.nextauth.token;
     const userRole = token?.role;
-    const isAdminUser = userRole === "ADMIN";
+    const isAdminUser = isAdminRole(userRole);
     const isAdminRoute = pathname.startsWith("/admin");
     const isUserOnlyRoute =
       pathname.startsWith("/booking") ||
@@ -15,7 +16,7 @@ export default withAuth(
 
     // Block non-admins from admin routes
     if (isAdminRoute && !isAdminUser) {
-      return NextResponse.redirect(new URL(token ? "/cars" : "/login", req.url));
+      return NextResponse.redirect(new URL(token ? defaultRouteForRole(userRole) : "/login", req.url));
     }
 
     // Admin accounts should stay in the admin workspace, not user booking flows
@@ -26,7 +27,7 @@ export default withAuth(
     // Redirect authenticated users away from auth pages
     const authPages = ["/login", "/register", "/verify-otp"];
     if (authPages.includes(pathname) && token) {
-      const redirectUrl = isAdminUser ? "/admin/dashboard" : "/cars";
+      const redirectUrl = defaultRouteForRole(userRole);
       return NextResponse.redirect(new URL(redirectUrl, req.url));
     }
 
@@ -64,7 +65,7 @@ export default withAuth(
         }
 
         if (pathname.startsWith("/admin")) {
-          return token?.role === "ADMIN";
+          return isAdminRole(token?.role);
         }
 
         if (
@@ -72,7 +73,7 @@ export default withAuth(
           pathname.startsWith("/bookingRecords") ||
           pathname.startsWith("/profile")
         ) {
-          return !!token && token.role !== "ADMIN";
+          return !!token && !isAdminRole(token.role);
         }
 
         // Everything else covered by this middleware requires authentication

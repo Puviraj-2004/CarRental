@@ -12,6 +12,7 @@ const BOOKING_INCLUDE = {
   user:      true,
   payment:   { include: { paymentMethod: true } },
   documents: true,
+  drivers: true,
 } as const;
 
 export class BookingRepository {
@@ -79,8 +80,8 @@ export class BookingRepository {
             ],
           },
           AND: [
-            { startDate: { lte: endDate } },
-            { endDate:   { gte: startDate } },
+            { startDate: { lt: endDate } },
+            { endDate:   { gt: startDate } },
           ],
         },
         select: { id: true },

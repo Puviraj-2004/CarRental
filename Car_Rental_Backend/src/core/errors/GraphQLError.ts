@@ -1,6 +1,7 @@
 import { GraphQLFormattedError, GraphQLError } from 'graphql';
 import { AppError, ErrorCode } from './AppError';
 import logger from '../../config/logger';
+import { getRequestContext } from '../observability/requestContext';
 
 // Maps internal ErrorCode → the string Apollo sends to the client
 const CODE_MAP: Record<ErrorCode, string> = {
@@ -24,9 +25,10 @@ const CODE_MAP: Record<ErrorCode, string> = {
  * - Unknown error in development → passes through the full formatted error
  */
 export function formatGraphQLError(
-  formattedError: GraphQLFormattedError,
+  _formattedError: GraphQLFormattedError,
   error: unknown,
 ): GraphQLFormattedError {
+  const requestId = getRequestContext()?.requestId;
   // Apollo Server 4 passes the GraphQLError wrapper as the second argument.
   // The originally thrown error (e.g. AppError) lives at graphqlError.originalError.
   const originalError = error instanceof GraphQLError ? error.originalError : error;
@@ -36,23 +38,23 @@ export function formatGraphQLError(
       message: originalError.message,
       extensions: {
         code: CODE_MAP[originalError.code] ?? 'INTERNAL_SERVER_ERROR',
+        ...(requestId ? { requestId } : {}),
       },
     };
   }
 
   // Log truly unexpected errors
   logger.error('Unhandled GraphQL error', {
+    requestId,
     message: originalError instanceof Error ? originalError.message : String(originalError),
     stack:   originalError instanceof Error ? originalError.stack   : undefined,
   });
 
-  if (process.env.NODE_ENV === 'production') {
-    return {
-      message: 'An unexpected error occurred.',
-      extensions: { code: 'INTERNAL_SERVER_ERROR' },
-    };
-  }
-
-  // Development: return full detail including stack trace
-  return formattedError;
+  return {
+    message: 'An unexpected error occurred. Please contact support with the error reference if the problem continues.',
+    extensions: {
+      code: 'INTERNAL_SERVER_ERROR',
+      ...(requestId ? { requestId } : {}),
+    },
+  };
 }

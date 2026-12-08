@@ -17,6 +17,7 @@ import IconButton from '@mui/material/IconButton';
 import CloudUploadIcon from '@mui/icons-material/CloudUpload';
 import CloseIcon from '@mui/icons-material/Close';
 import Link from 'next/link';
+import { VehicleImagesField } from './VehicleImagesField';
 import type { DetailedCar } from '../../hooks/useCarDetails';
 
 interface EditCarViewProps {
@@ -29,6 +30,10 @@ interface EditCarViewProps {
   brands: Array<{ id: string; name: string }>;
   models: Array<{ id: string; name: string; brand: { id: string } }>;
   fuelTypes: Array<{ id: string; name: string }>;
+  photos: File[];
+  setPhotos: (files: File[]) => void;
+  onRemoveImage: (id: string) => void;
+  onSetCover: (id: string) => void;
 }
 
 export const EditCarView: React.FC<EditCarViewProps> = ({
@@ -41,13 +46,13 @@ export const EditCarView: React.FC<EditCarViewProps> = ({
   brands,
   models,
   fuelTypes,
+  photos,
+  setPhotos,
+  onRemoveImage,
+  onSetCover,
 }) => {
   const [selectedBrandId, setSelectedBrandId] = useState('');
   const [selectedModelId, setSelectedModelId] = useState('');
-  const [selectedFile, setSelectedFile] = useState<File | null>(null);
-  const [primaryPreviewUrl, setPrimaryPreviewUrl] = useState<string | null>(null);
-  const primaryInputRef = useRef<HTMLInputElement>(null);
-
   useEffect(() => {
     if (car.model?.brand?.id) {
       setSelectedBrandId(car.model.brand.id);
@@ -57,33 +62,10 @@ export const EditCarView: React.FC<EditCarViewProps> = ({
     }
   }, [car]);
 
-  useEffect(() => {
-    if (!selectedFile) {
-      setPrimaryPreviewUrl(null);
-      return;
-    }
-    const objectUrl = URL.createObjectURL(selectedFile);
-    setPrimaryPreviewUrl(objectUrl);
-    return () => URL.revokeObjectURL(objectUrl);
-  }, [selectedFile]);
-
   const filteredModels = models.filter((m) => m.brand.id === selectedBrandId);
 
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (e.target.files && e.target.files[0]) {
-      setSelectedFile(e.target.files[0]);
-    }
-  };
-
-  const handleRemovePrimaryPreview = () => {
-    setSelectedFile(null);
-    if (primaryInputRef.current) {
-      primaryInputRef.current.value = '';
-    }
-  };
-
   return (
-    <Container maxWidth="md" sx={{ py: 4 }}>
+    <Container maxWidth="md" disableGutters sx={{ py: { xs: 1, md: 3 } }}>
       <Card variant="outlined" sx={{ p: { xs: 3, md: 5 }, borderRadius: '16px', boxShadow: '0 4px 20px rgba(0,0,0,0.05)' }}>
         <Typography variant="h4" sx={{ fontWeight: 800, mb: 1, letterSpacing: '-0.5px' }}>
           {t('adminCars.edit.title')}
@@ -202,67 +184,7 @@ export const EditCarView: React.FC<EditCarViewProps> = ({
               </FormControl>
             </Grid>
 
-            {!primaryPreviewUrl && car.primaryImageUrl && (
-              <Grid item xs={12}>
-                <FormControl fullWidth>
-                  <FormLabel sx={{ fontWeight: 600, mb: 1, color: 'text.primary', fontSize: '14px' }}>
-                    Current Cover Image
-                  </FormLabel>
-                  <Box sx={{ width: '100%', borderRadius: '12px', overflow: 'hidden', border: '1px solid', borderColor: 'grey.200' }}>
-                    <img src={car.primaryImageUrl} alt="Car Cover" style={{ width: '100%', maxHeight: '250px', objectFit: 'cover', display: 'block' }} />
-                  </Box>
-                </FormControl>
-              </Grid>
-            )}
-
-            <Grid item xs={12}>
-              <FormControl fullWidth>
-                <FormLabel sx={{ fontWeight: 600, mb: 1, color: 'text.primary', fontSize: '14px' }}>
-                  {t('adminCars.add.primaryImage')} (Optional)
-                </FormLabel>
-
-                <Box
-                  onClick={() => !loading && primaryInputRef.current?.click()}
-                  sx={{
-                    border: '2px dashed',
-                    borderColor: selectedFile ? 'primary.main' : 'grey.300',
-                    borderRadius: '12px',
-                    p: 4,
-                    textAlign: 'center',
-                    cursor: loading ? 'not-allowed' : 'pointer',
-                    bgcolor: selectedFile ? 'primary.50' : 'grey.50',
-                    transition: '0.2s',
-                    '&:hover': { borderColor: loading ? 'grey.300' : 'primary.main', bgcolor: loading ? 'grey.50' : 'primary.50' }
-                  }}
-                >
-                  <input
-                    ref={primaryInputRef}
-                    name="primaryImage"
-                    type="file"
-                    accept="image/*"
-                    onChange={handleFileChange}
-                    style={{ display: 'none' }}
-                  />
-                  <CloudUploadIcon sx={{ fontSize: 40, color: selectedFile ? 'primary.main' : 'grey.400', mb: 1 }} />
-                  <Typography variant="body2" sx={{ fontWeight: 600 }}>
-                    {selectedFile ? selectedFile.name : 'Click to select a new Cover Image'}
-                  </Typography>
-                </Box>
-
-                {primaryPreviewUrl && (
-                  <Box sx={{ mt: 2, position: 'relative', width: '100%', borderRadius: '12px', overflow: 'hidden', border: '1px solid', borderColor: 'grey.200' }}>
-                    <img src={primaryPreviewUrl} alt="New Cover Preview" style={{ width: '100%', maxHeight: '250px', objectFit: 'cover', display: 'block' }} />
-                    <IconButton
-                      disabled={loading}
-                      onClick={handleRemovePrimaryPreview}
-                      sx={{ position: 'absolute', top: 8, right: 8, bgcolor: 'error.main', color: '#fff', '&:hover': { bgcolor: 'error.dark' } }}
-                    >
-                      <CloseIcon />
-                    </IconButton>
-                  </Box>
-                )}
-              </FormControl>
-            </Grid>
+            <Grid item xs={12}><VehicleImagesField files={photos} onChange={setPhotos} existing={car.images} coverUrl={car.primaryImageUrl} onRemoveExisting={onRemoveImage} onSetCover={onSetCover} disabled={loading} /></Grid>
 
             <Grid item xs={12} sx={{ mt: 2 }}>
               <Box sx={{ display: 'flex', flexDirection: { xs: 'column', sm: 'row' }, gap: 2 }}>

@@ -5,7 +5,6 @@ import { alpha } from '@mui/material/styles';
 import Box from '@mui/material/Box';
 import ToggleButton from '@mui/material/ToggleButton';
 import ToggleButtonGroup from '@mui/material/ToggleButtonGroup';
-import TranslateRoundedIcon from '@mui/icons-material/TranslateRounded';
 import { useLanguage } from '@/lib/LanguageContext';
 
 type Language = 'en' | 'fr';
@@ -33,20 +32,6 @@ export const LanguageSwitcher: React.FC = () => {
         boxShadow: (theme) => `0 8px 28px ${alpha(theme.palette.common.black, 0.08)}`,
       }}
     >
-      <Box
-        sx={{
-          width: 28,
-          height: 28,
-          display: { xs: 'none', sm: 'grid' },
-          placeItems: 'center',
-          borderRadius: '50%',
-          bgcolor: (theme) => alpha(theme.palette.primary.main, 0.1),
-          color: 'primary.main',
-        }}
-      >
-        <TranslateRoundedIcon sx={{ fontSize: 17 }} />
-      </Box>
-
       <ToggleButtonGroup
         exclusive
         size="small"
@@ -61,8 +46,8 @@ export const LanguageSwitcher: React.FC = () => {
             borderRadius: '999px !important',
           },
           '& .MuiToggleButton-root': {
-            minWidth: 42,
-            height: 30,
+            minWidth: 44,
+            height: 44,
             px: 1.25,
             color: 'text.secondary',
             fontSize: 12,

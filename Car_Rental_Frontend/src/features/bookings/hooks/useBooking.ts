@@ -52,6 +52,8 @@ export interface Booking {
 }
 
 export interface CreateBookingInput {
+  pickupBranchId?: string;
+  returnBranchId?: string;
   carId:       string;
   startDate:   string;
   endDate:     string;

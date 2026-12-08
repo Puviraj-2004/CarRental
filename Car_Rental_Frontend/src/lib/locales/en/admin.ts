@@ -7,8 +7,15 @@ export const admin = {
     closeMenu: "Close admin menu",
     menu: "Menu",
   },
+  sections: { account: "Account", "overview":"Overview","bookings":"Bookings","fleet":"Fleet","attributes":"Vehicle attributes","people":"People","branches":"Branches","finance":"Finance","policies":"Policies"},
   menu: {
+    account: "Account",
+    bookingRules: "Booking rules",
+    driverEligibility: "Driver eligibility",
+    documentPolicies: "Document policies",
+    privacySettings: "Privacy settings",
     dashboard: "Dashboard",
+    branches: "Branches and transfers",
     vehicles: "Vehicles",
     bookings: "Bookings",
     onlineBookings: "Online bookings",
@@ -21,6 +28,7 @@ export const admin = {
     models: "Models",
     fuelTypes: "Fuel types",
     paymentMethods: "Payment methods",
+    configuration: "Configuration and policies",
     changePassword: "Change password",
   },
   changePassword: {

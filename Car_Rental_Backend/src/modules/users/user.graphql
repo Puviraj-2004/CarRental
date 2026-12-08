@@ -1,24 +1,13 @@
 enum Role {
-  USER
+  CUSTOMER
+  STAFF
   ADMIN
+  SUPER_ADMIN
 }
-
-enum VerificationStatus {
-  PENDING
-  APPROVED
-  REJECTED
-}
-
-enum DocumentType {
-  LICENSE
-  ID_CARD
-  ADDRESS_PROOF
-}
-
-enum DocumentSide {
-  FRONT
-  BACK
-}
+enum PrivacyRequestType { EXPORT ERASURE }
+enum PrivacyRequestStatus { REQUESTED PROCESSING COMPLETED REJECTED }
+type PrivacyRequest { id: ID!, userId: ID, type: PrivacyRequestType!, status: PrivacyRequestStatus!, requestedAt: DateTime!, processedAt: DateTime, processedBy: ID, rejectionReason: String, result: JSON }
+type PrivacyConsentEvent { id: ID!, purpose: String!, legalBasis: String!, policyVersion: String!, grantedAt: DateTime, revokedAt: DateTime, createdAt: DateTime! }
 
 type User {
   id:            ID!
@@ -27,46 +16,10 @@ type User {
   emailVerified: Boolean!
   phoneNumber:   String
   role:          Role!
+  branchId:      ID
+  branch:        Branch
   documents:     Documents
   bookings:      [Booking!]!
-}
-
-type Documents {
-  id:              ID!
-  userId:          ID
-  bookingId:       ID
-  licenseFrontUrl: String
-  licenseBackUrl:  String
-  idCardFrontUrl:  String
-  idCardBackUrl:   String
-  addressProofUrl: String
-  licenseNumber:   String
-  licenseExpiry:   DateTime
-  age:             Int
-  idNumber:        String
-  idExpiry:        DateTime
-  address:         String
-  status:          VerificationStatus!
-  createdAt:       DateTime!
-  updatedAt:       DateTime!
-}
-
-type OCRResult {
-  licenseNumber:   String
-  licenseExpiry:   DateTime
-  age:             Int
-  idNumber:        String
-  idExpiry:        DateTime
-  address:         String
-  fallbackUsed:    Boolean
-  isQuotaExceeded: Boolean
-}
-
-
-
-type DocumentReuseStatus {
-  hasApprovedDocuments: Boolean!
-  documents:            Documents
 }
 
 input UpdateProfileInput {
@@ -77,20 +30,21 @@ extend type Query {
   me:                               User
   user(id: ID!):                    User
   users(pagination: PaginationInput): PaginatedUsers!
-  myDocuments:                      Documents
   isEmailAvailable(email: String!): Boolean!
-  hasApprovedDocuments: DocumentReuseStatus!
+  myPrivacyRequests: [PrivacyRequest!]!
+  myPrivacyConsents: [PrivacyConsentEvent!]!
+  exportMyData: JSON!
+  privacyRequests(status: PrivacyRequestStatus): [PrivacyRequest!]!
 }
 
 extend type Mutation {
   updateMyProfile(input: UpdateProfileInput!): User!
   changePassword(currentPassword: String!, newPassword: String!): Boolean!
   updateUserRole(id: ID!, role: Role!):                           User!
+  assignUserBranch(userId: ID!, branchId: ID):                   User!
   deleteUser(id: ID!):                                           Boolean!
-  saveDocuments(input: DocumentsInput!):                         Documents!
-  adminVerifyDocuments(userId: ID!, status: VerificationStatus!): Documents!
-
-
-  reuseDocumentsForBooking(bookingId: ID!):                    Documents!
-  saveBookingDocuments(bookingId: ID!, input: DocumentsInput!, saveToProfile: Boolean): Documents!
+  requestDataExport: PrivacyRequest!
+  requestAccountErasure: PrivacyRequest!
+  recordPrivacyConsent(purpose: String!, legalBasis: String!, policyVersion: String!, granted: Boolean!): PrivacyConsentEvent!
+  processAccountErasure(userId: ID!, requestId: ID!): Boolean!
 }

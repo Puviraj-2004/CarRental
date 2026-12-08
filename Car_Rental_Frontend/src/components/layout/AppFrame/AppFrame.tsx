@@ -9,13 +9,14 @@ import { Navbar } from '@/components/layout/Navbar/Navbar';
 import { Footer } from '@/components/layout/Footer/Footer';
 import { BottomNav } from '@/components/layout/BottomNav/BottomNav';
 import { useIsNativeApp } from '@/features/native/hooks/useIsNativeApp';
+import { isAdminRole } from '@/lib/permissions';
 
 export const AppFrame: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const isNativeApp = useIsNativeApp();
   const pathname = usePathname();
   const router = useRouter();
   const { data: session, status } = useSession();
-  const isAdmin = session?.user?.role === 'ADMIN';
+  const isAdmin = isAdminRole(session?.user?.role);
 
   React.useEffect(() => {
     if (!isNativeApp || status === 'loading') return;
@@ -56,19 +57,19 @@ export const AppFrame: React.FC<{ children: React.ReactNode }> = ({ children }) 
       sx={{
         display: 'flex',
         flexDirection: 'column',
-        minHeight: '100vh',
-        pb: { xs: isNativeApp ? '64px' : 0, md: 0 },
+        minHeight: '100dvh',
+        pb: { xs: 'calc(72px + env(safe-area-inset-bottom))', md: 0 },
       }}
     >
       <Navbar />
 
-      <Box sx={{ flexGrow: 1 }}>
+      <Box component="main" sx={{ flexGrow: 1, minWidth: 0 }}>
         {children}
       </Box>
 
       <Footer />
 
-      {isNativeApp && <BottomNav />}
+      <BottomNav />
     </Box>
   );
 };

@@ -7,7 +7,7 @@ import {
   DELETE_CAR_IMAGE_MUTATION,
   SET_PRIMARY_IMAGE_MUTATION
 } from '../graphql/mutations';
-import { GET_CLOUDINARY_SIGNATURE } from '../graphql/queries';
+import { CREATE_VEHICLE_IMAGE_UPLOAD_TARGETS } from '../graphql/queries';
 import { Car } from './useCar';
 import { validateFileSize } from '@/lib/fileValidation';
 
@@ -18,12 +18,14 @@ export interface ImageInput {
 }
 
 export interface AddCarInput {
+  branchId: string;
   modelId:      string;
   plateNumber:  string;
   fuelTypeId?:  string | null;
   basePrice:    number;
-  status?:      'AVAILABLE' | 'RESERVED' | 'RENTED' | 'UNAVAILABLE' | null;
+  status?:      'AVAILABLE' | 'RESERVED' | 'RENTED' | 'UNAVAILABLE' | 'MAINTENANCE' | null;
   primaryImage?: File | null; // Standard browser File type for simple UI forms
+  photos?: File[];
 }
 
 export interface UpdateCarInput {
@@ -31,6 +33,7 @@ export interface UpdateCarInput {
   fuelTypeId?:   string | null;
   basePrice?:    number | null;
   primaryImage?: File | null; // Standard browser File type for simple UI forms
+  photos?: File[];
 }
 
 export interface UseAdminCarsReturn {
@@ -77,75 +80,65 @@ export const useAdminCars = (): UseAdminCarsReturn => {
   );
 
   // ── Secure Client Side Upload Orchestrator ───────────────────────────────
-  const uploadToCloudinary = async (file: File, folder: string): Promise<ImageInput> => {
+  const uploadToR2 = async (carId: string, file: File): Promise<ImageInput> => {
 
     validateFileSize(file.size, file.name, 'car_image');
     // 1. Ask backend for cryptographic upload signature
     const { data } = await client.query({
-      query: GET_CLOUDINARY_SIGNATURE,
-      variables: { folder },
+      query: CREATE_VEHICLE_IMAGE_UPLOAD_TARGETS,
+      variables: { carId, files: [{ fileName: file.name, contentType: file.type, size: file.size }] },
       fetchPolicy: 'no-cache',
     });
 
-    const { signature, timestamp, apiKey, cloudName } = data.cloudinarySignature;
-
-    // 2. Format request payload
-    const formData = new FormData();
-    formData.append('file', file);
-    formData.append('api_key', apiKey);
-    formData.append('timestamp', timestamp.toString());
-    formData.append('signature', signature);
-    formData.append('folder', folder);
-
-    // 3. Post binary file directly to Cloudinary
-    const response = await fetch(`https://api.cloudinary.com/v1_1/${cloudName}/image/upload`, {
-      method: 'POST',
-      body: formData,
-    });
+    const target = data.createVehicleImageUploadTargets[0];
+    let response: Response;
+    try {
+      response = await fetch(target.uploadUrl, { method: 'PUT', headers: { 'Content-Type': file.type }, body: file });
+    } catch {
+      throw new Error('Image upload could not reach storage. Check the public R2 bucket CORS settings for this site.');
+    }
 
     if (!response.ok) {
-      throw new Error('Failed to upload image directly to Cloudinary storage.');
+      throw new Error(`Image upload failed (storage HTTP ${response.status}). Check R2 bucket permissions and CORS.`);
     }
 
-    const result = await response.json();
-    return {
-      url: result.secure_url,
-      publicId: result.public_id,
-    };
+    return { url: target.publicUrl, publicId: target.key };
   };
 
-  // ── Execute Actions with Enforced Cloudinary Interception ────────────────
+  // ── Execute actions through signed public R2 uploads ─────────────────────
 
   const executeAdd = async (input: AddCarInput) => {
-    let primaryImageMeta: ImageInput | null = null;
-
-    if (input.primaryImage) {
-      // Catch and upload to Cloudinary prior to saving record
-      primaryImageMeta = await uploadToCloudinary(input.primaryImage, 'cars');
-    }
-
-    return await addCar({
+    const result = await addCar({
       variables: {
         input: {
           modelId:      input.modelId,
+          branchId:     input.branchId,
           plateNumber:  input.plateNumber,
           fuelTypeId:   input.fuelTypeId,
           basePrice:    input.basePrice,
           status:       input.status,
-          primaryImage: primaryImageMeta, // Passes metadata { url, publicId } to backend [1]
+          primaryImage: null,
         }
       }
     });
+    if (result.data?.addCar && input.photos?.length) {
+      try {
+        await executeUploadImages(result.data.addCar.id, input.photos, true);
+      } catch (error) {
+        throw new Error(`Vehicle ${result.data.addCar.plateNumber} was created, but its photos did not upload. Open this vehicle to retry. ${error instanceof Error ? error.message : ''}`);
+      }
+    }
+    return result;
   };
 
   const executeUpdate = async (id: string, input: UpdateCarInput) => {
     let primaryImageMeta: ImageInput | null = null;
 
     if (input.primaryImage) {
-      primaryImageMeta = await uploadToCloudinary(input.primaryImage, 'cars');
+      primaryImageMeta = await uploadToR2(id, input.primaryImage);
     }
 
-    return await updateCar({
+    const result = await updateCar({
       variables: {
         id,
         input: {
@@ -156,6 +149,8 @@ export const useAdminCars = (): UseAdminCarsReturn => {
         }
       }
     });
+    if (input.photos?.length) await executeUploadImages(id, input.photos, false);
+    return result;
   };
 
   const executeDelete = async (id: string) => {
@@ -163,8 +158,8 @@ export const useAdminCars = (): UseAdminCarsReturn => {
   };
 
   const executeUploadImages = async (carId: string, images: File[], setPrimary?: boolean) => {
-    // Highly efficient parallel uploads leveraging Cloudinary direct network architecture
-    const uploadPromises = images.map(file => uploadToCloudinary(file, 'cars'));
+    // Parallel direct uploads to public R2 storage.
+    const uploadPromises = images.map(file => uploadToR2(carId, file));
     const imageMetaArray = await Promise.all(uploadPromises);
 
     return await uploadCarImages({

@@ -126,6 +126,13 @@ details: {
 
 export const adminCars = {
   add: {
+    branch: "Agence",
+    branchTitle: "Emplacement du véhicule",
+    branchHelp: "Choisissez l’agence qui gérera ce véhicule et sa prise en charge.",
+    branchLocked: "Ce véhicule sera affecté à votre agence. Utilisez un transfert pour le déplacer ensuite.",
+    branchRequired: "Sélectionnez une agence active avant d’enregistrer.",
+    branchLoadError: "Impossible de charger les agences. Actualisez la page.",
+    branchUnavailable: "Aucune agence active affectée. Contactez votre Super Admin.",
     title: "Ajouter un vehicule",
     subtitle: "Enregistrez un nouveau vehicule dans le parc. Renseignez ses caracteristiques et son image principale.",
     modelId: "Selectionner le modele",

@@ -3,7 +3,7 @@
 import React, { useEffect, createContext, useContext } from 'react';
 import { SessionProvider, useSession, signOut } from "next-auth/react";
 import { ApolloProvider } from '@apollo/client';
-import { AppRouterCacheProvider } from '@mui/material-nextjs/v13-appRouter';
+import { AppRouterCacheProvider } from '@mui/material-nextjs/v15-appRouter';
 import { ThemeProvider } from '@mui/material/styles';
 import CssBaseline from '@mui/material/CssBaseline';
 

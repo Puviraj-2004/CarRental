@@ -17,8 +17,14 @@ import IconButton from '@mui/material/IconButton';
 import CloudUploadIcon from '@mui/icons-material/CloudUpload';
 import CloseIcon from '@mui/icons-material/Close';
 import Link from 'next/link';
+import { VehicleImagesField } from './VehicleImagesField';
 
 interface AddCarViewProps {
+  branches: Array<{ id: string; name: string; address: string }>;
+  branchId: string;
+  onBranchChange: (id: string) => void;
+  branchLocked: boolean;
+  canAssign: boolean;
   t: (path: string) => string;
   onSubmit: (e: React.FormEvent<HTMLFormElement>) => void;
   error: string | null;
@@ -27,12 +33,13 @@ interface AddCarViewProps {
   brands: Array<{ id: string; name: string }>;
   models: Array<{ id: string; name: string; brand: { id: string } }>;
   fuelTypes: Array<{ id: string; name: string }>;
-  primaryFile: File | null;
-  setPrimaryFile: (file: File | null) => void;
+  photos: File[];
+  setPhotos: (files: File[]) => void;
 }
 
 export const AddCarView: React.FC<AddCarViewProps> = ({
   t,
+  branches, branchId, onBranchChange, branchLocked, canAssign,
   onSubmit,
   error,
   success,
@@ -40,41 +47,16 @@ export const AddCarView: React.FC<AddCarViewProps> = ({
   brands,
   models,
   fuelTypes,
-  primaryFile,
-  setPrimaryFile,
+  photos,
+  setPhotos,
 }) => {
   const [selectedBrandId, setSelectedBrandId] = useState('');
-  const [primaryPreviewUrl, setPrimaryPreviewUrl] = useState<string | null>(null);
-  const primaryInputRef = useRef<HTMLInputElement>(null);
-
-  useEffect(() => {
-    if (!primaryFile) {
-      setPrimaryPreviewUrl(null);
-      return;
-    }
-    const objectUrl = URL.createObjectURL(primaryFile);
-    setPrimaryPreviewUrl(objectUrl);
-    return () => URL.revokeObjectURL(objectUrl);
-  }, [primaryFile]);
-
+  const [selectedModelId, setSelectedModelId] = useState('');
   const filteredModels = models.filter((m) => m.brand.id === selectedBrandId);
 
-  const handlePrimaryChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (e.target.files && e.target.files[0]) {
-      setPrimaryFile(e.target.files[0]);
-    }
-  };
-
-  const handleRemovePrimary = () => {
-    setPrimaryFile(null);
-    if (primaryInputRef.current) {
-      primaryInputRef.current.value = '';
-    }
-  };
-
   return (
-    <Container maxWidth="md" sx={{ py: 4 }}>
-      <Card variant="outlined" sx={{ p: { xs: 3, md: 5 }, borderRadius: '16px', boxShadow: '0 4px 20px rgba(0,0,0,0.05)' }}>
+    <Container maxWidth="md" disableGutters sx={{ py: { xs: 1, md: 3 } }}>
+      <Card variant="outlined" sx={{ p: { xs: 2, md: 4 }, borderRadius: '16px', boxShadow: '0 4px 20px rgba(0,0,0,0.05)' }}>
         <Typography variant="h4" sx={{ fontWeight: 800, mb: 1, letterSpacing: '-0.5px' }}>
           {t('adminCars.add.title')}
         </Typography>
@@ -86,6 +68,16 @@ export const AddCarView: React.FC<AddCarViewProps> = ({
         {success && <Alert severity="success" sx={{ mb: 3, borderRadius: '8px' }}>{t('adminCars.add.success')}</Alert>}
 
         <Box component="form" onSubmit={onSubmit}>
+          <Box sx={{ p: { xs: 2, sm: 3 }, mb: 3, bgcolor: 'primary.light', borderRadius: 3 }}>
+            <Typography variant="h6" sx={{ mb: 1 }}>{t('adminCars.add.branchTitle')}</Typography>
+            <Typography color="text.secondary" variant="body2" sx={{ mb: 2 }}>{t(branchLocked ? 'adminCars.add.branchLocked' : 'adminCars.add.branchHelp')}</Typography>
+            <TextField select fullWidth required label={t('adminCars.add.branch')} value={branchId}
+              disabled={loading || branchLocked || !branches.length} onChange={event => onBranchChange(event.target.value)}>
+              {branches.map(branch => <MenuItem key={branch.id} value={branch.id}>{branch.name}</MenuItem>)}
+            </TextField>
+            {branches.find(branch => branch.id === branchId)?.address && <Typography variant="body2" sx={{ mt: 1 }}>{branches.find(branch => branch.id === branchId)?.address}</Typography>}
+            {(!branches.length || (branchLocked && !canAssign)) && <Alert severity="warning" sx={{ mt: 2 }}>{t('adminCars.add.branchUnavailable')}</Alert>}
+          </Box>
           <Grid container spacing={3}>
             
             <Grid item xs={12} sm={6}>
@@ -98,7 +90,7 @@ export const AddCarView: React.FC<AddCarViewProps> = ({
                   required
                   value={selectedBrandId}
                   disabled={loading}
-                  onChange={(e) => setSelectedBrandId(e.target.value)}
+                  onChange={(e) => { setSelectedBrandId(e.target.value); setSelectedModelId(''); }}
                   variant="outlined"
                   InputProps={{ sx: { borderRadius: '8px' } }}
                 >
@@ -120,7 +112,8 @@ export const AddCarView: React.FC<AddCarViewProps> = ({
                   name="modelId"
                   required
                   disabled={!selectedBrandId || loading}
-                  defaultValue=""
+                  value={selectedModelId}
+                  onChange={event => setSelectedModelId(event.target.value)}
                   variant="outlined"
                   InputProps={{ sx: { borderRadius: '8px' } }}
                 >
@@ -176,6 +169,7 @@ export const AddCarView: React.FC<AddCarViewProps> = ({
                 </FormLabel>
                 <TextField
                   name="basePrice"
+                  required
                   type="number"
                   disabled={loading}
                   inputProps={{ step: '0.01', min: '0.01' }}
@@ -205,53 +199,7 @@ export const AddCarView: React.FC<AddCarViewProps> = ({
               </FormControl>
             </Grid>
 
-            <Grid item xs={12}>
-              <FormControl fullWidth>
-                <FormLabel sx={{ fontWeight: 600, mb: 1, color: 'text.primary', fontSize: '14px' }}>
-                  {t('adminCars.add.primaryImage')}
-                </FormLabel>
-                
-                <Box
-                  onClick={() => !loading && primaryInputRef.current?.click()}
-                  sx={{
-                    border: '2px dashed',
-                    borderColor: primaryFile ? 'primary.main' : 'grey.300',
-                    borderRadius: '12px',
-                    p: 4,
-                    textAlign: 'center',
-                    cursor: loading ? 'not-allowed' : 'pointer',
-                    bgcolor: primaryFile ? 'primary.50' : 'grey.50',
-                    transition: '0.2s',
-                    '&:hover': { borderColor: loading ? 'grey.300' : 'primary.main', bgcolor: loading ? 'grey.50' : 'primary.50' }
-                  }}
-                >
-                  <input
-                    ref={primaryInputRef}
-                    type="file"
-                    accept="image/*"
-                    onChange={handlePrimaryChange}
-                    style={{ display: 'none' }}
-                  />
-                  <CloudUploadIcon sx={{ fontSize: 40, color: primaryFile ? 'primary.main' : 'grey.400', mb: 1 }} />
-                  <Typography variant="body2" sx={{ fontWeight: 600 }}>
-                    {primaryFile ? primaryFile.name : 'Click to upload Primary Car Photo'}
-                  </Typography>
-                </Box>
-
-                {primaryPreviewUrl && (
-                  <Box sx={{ mt: 2, position: 'relative', width: '100%', borderRadius: '12px', overflow: 'hidden', border: '1px solid', borderColor: 'grey.200' }}>
-                    <img src={primaryPreviewUrl} alt="Cover Preview" style={{ width: '100%', maxHeight: '250px', objectFit: 'cover', display: 'block' }} />
-                    <IconButton
-                      disabled={loading}
-                      onClick={handleRemovePrimary}
-                      sx={{ position: 'absolute', top: 8, right: 8, bgcolor: 'error.main', color: '#fff', '&:hover': { bgcolor: 'error.dark' } }}
-                    >
-                      <CloseIcon />
-                    </IconButton>
-                  </Box>
-                )}
-              </FormControl>
-            </Grid>
+            <Grid item xs={12}><VehicleImagesField files={photos} onChange={setPhotos} disabled={loading} /></Grid>
 
             <Grid item xs={12} sx={{ mt: 2 }}>
               <Box sx={{ display: 'flex', flexDirection: { xs: 'column', sm: 'row' }, gap: 2 }}>
@@ -271,7 +219,7 @@ export const AddCarView: React.FC<AddCarViewProps> = ({
                   variant="contained"
                   fullWidth
                   size="large"
-                  disabled={loading}
+                  disabled={loading || !canAssign}
                   sx={{ py: 1.5, borderRadius: '8px', fontWeight: 700, textTransform: 'none' }}
                 >
                   {loading ? (

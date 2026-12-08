@@ -109,7 +109,7 @@ export const DetailsView: React.FC<DetailsViewProps> = ({
 
     const firstDate = new Date(`${calendar[0].date}T00:00:00`);
     const mondayFirstOffset = (firstDate.getDay() + 6) % 7;
-    const blanks = Array.from({ length: mondayFirstOffset }, () => null);
+    const blanks = Array.from({ length: mondayFirstOffset }, (): null => null);
 
     return [...blanks, ...calendar];
   }, [calendar]);

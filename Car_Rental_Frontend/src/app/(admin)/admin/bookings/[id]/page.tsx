@@ -20,6 +20,7 @@ import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import Link from 'next/link';
 import { useToast } from '@/lib/ToastContext';
+import { BookingDriversPanel } from '@/features/bookings/components/BookingDriversPanel';
 
 const GET_ADMIN_BOOKING_DETAILS_QUERY = gql`
   query GetAdminBookingDetails($id: ID!) {
@@ -405,6 +406,7 @@ export default function AdminBookingDetailsPage() {
           </TextField>
         </Box>
       </Box>
+      <BookingDriversPanel bookingId={booking.id} />
 
       <Grid container spacing={3}>
         <Grid item xs={12} md={8}>

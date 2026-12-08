@@ -1,6 +1,7 @@
 'use client';
 
 import { gql, useMutation, useQuery } from '@apollo/client';
+import type { ApplicationRole } from '@/lib/permissions';
 
 export const GET_ME_QUERY = gql`
   query GetMe {
@@ -48,10 +49,10 @@ export interface ProfileData {
   email: string;
   emailVerified: boolean;
   phoneNumber: string | null;
-  role: 'USER' | 'ADMIN';
+  role: ApplicationRole;
   documents: {
     id: string;
-    status: 'PENDING' | 'APPROVED' | 'REJECTED';
+    status: 'PENDING' | 'UPLOADED' | 'OCR_PROCESSING' | 'MANUAL_REVIEW' | 'APPROVED' | 'REJECTED' | 'EXPIRED';
     licenseNumber: string | null;
     licenseExpiry: string | null;
     idNumber: string | null;

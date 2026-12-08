@@ -16,7 +16,7 @@ export const adminResolvers: any = {
   Query: {
     dashboardStats: (_: unknown, __: Record<string, never>, ctx: GraphQLContext) => {
       isAdmin(ctx);
-      return adminService.getDashboardStats();
+      return adminService.getDashboardStats(ctx.branchId);
     },
     adminReports: (
       _: unknown,
@@ -24,7 +24,7 @@ export const adminResolvers: any = {
       ctx: GraphQLContext,
     ) => {
       isAdmin(ctx);
-      return adminService.getReports(filter);
+      return adminService.getReports(filter, ctx.branchId);
     },
   },
 };

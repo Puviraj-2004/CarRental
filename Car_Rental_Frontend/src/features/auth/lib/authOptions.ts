@@ -2,9 +2,28 @@ import { NextAuthOptions } from "next-auth";
 import { JWT } from "next-auth/jwt";
 import CredentialsProvider from "next-auth/providers/credentials";
 import { getApiUrl } from "@/lib/apolloClient"; // <-- Imported centralized helper [1.1.8]
+import { isApplicationRole } from "@/lib/permissions";
 
 const ACCESS_TOKEN_TTL_MS = 15 * 60 * 1000;
 const ACCESS_TOKEN_REFRESH_BUFFER_MS = 10 * 1000;
+
+async function revokeRefreshToken(refreshToken?: string): Promise<void> {
+  if (!refreshToken) return;
+  try {
+    await fetch(getApiUrl(), {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        operationName: "Logout",
+        query: `mutation Logout($refreshToken: String!) { logout(refreshToken: $refreshToken) }`,
+        variables: { refreshToken },
+      }),
+    });
+  } catch (error) {
+    // Sign-out must still clear the NextAuth cookie if the API is unavailable.
+    console.error("Failed to revoke refresh token during sign-out:", error);
+  }
+}
 
 /**
  * Executes direct-to-backend token rotation using the encrypted JWT storage token.
@@ -106,7 +125,7 @@ export const authOptions: NextAuthOptions = {
           const accessToken = responseData.data?.login?.accessToken;
           const refreshToken = responseData.data?.login?.refreshToken;
 
-          if (user && accessToken && refreshToken) {
+          if (user && accessToken && refreshToken && isApplicationRole(user.role)) {
             return {
               id:          user.id,
               email:       user.email,
@@ -151,13 +170,19 @@ export const authOptions: NextAuthOptions = {
     async session({ session, token }) {
       if (token) {
         session.accessToken   = token.accessToken;
-        session.refreshToken  = token.refreshToken; 
         session.user.role     = token.role;
         session.user.fullName = token.fullName;
         session.user.id       = token.id;
         session.error         = token.error;
       }
       return session;
+    },
+  },
+  events: {
+    // The refresh token remains inside NextAuth's encrypted server cookie and
+    // is never serialized into the browser session object.
+    async signOut({ token }) {
+      await revokeRefreshToken(token?.refreshToken);
     },
   },
   pages: { signIn: "/login" },

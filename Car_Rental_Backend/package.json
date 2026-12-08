@@ -6,6 +6,8 @@
   "scripts": {
     "build": "tsc && node copy-graphql.js",
     "start": "node dist/src/index.js",
+    "backup:db": "node scripts/backupDatabase.cjs",
+    "release:check": "node scripts/releaseCheck.cjs",
     "dev": "ts-node src/index.ts",
     "generate": "prisma generate",
     "migrate": "prisma migrate dev",
@@ -16,6 +18,12 @@
     "test:xss": "ts-node src/scripts/testXSS.ts",
     "test:csrf": "ts-node src/scripts/testCSRF.ts",
     "codegen": "graphql-codegen --config codegen.ts"
+    ,"test:m2": "npm run build && set NODE_ENV=test&& node --test tests/m2.lifecycle.integration.cjs"
+    ,"test:m4": "npm run build && set NODE_ENV=test&& node --test tests/m4.permissions.integration.cjs"
+    ,"test:m6": "npm run build && set NODE_ENV=test&& node --test tests/m6.driver.integration.cjs"
+    ,"test:m11": "npm run build && node --test tests/m11.security.unit.cjs"
+    ,"test:m12": "npm run build && node --test tests/m12.operations.unit.cjs"
+    ,"test:regression": "npm run build && node --test tests/m11.security.unit.cjs tests/m2.lifecycle.integration.cjs tests/m3.integration.cjs tests/m4.permissions.integration.cjs tests/m6.driver.integration.cjs"
   },
   "prisma": {
     "seed": "ts-node prisma/seed.ts"
@@ -26,7 +34,6 @@
   "dependencies": {
     "@apollo/server": "^5.5.1",
     "@as-integrations/express5": "^1.1.2",
-    "@google/generative-ai": "^0.24.1",
     "@graphql-tools/merge": "^9.1.6",
     "@graphql-tools/schema": "^10.0.33",
     "@next/env": "^16.2.7",
@@ -37,7 +44,6 @@
     "@types/multer": "^2.0.0",
     "bcryptjs": "^3.0.3",
     "bullmq": "^5.76.8",
-    "cloudinary": "^2.8.0",
     "cookie-parser": "^1.4.7",
     "cors": "^2.8.5",
     "dataloader": "^2.2.3",

@@ -6,6 +6,7 @@ import {
   bookingConfirmedEmail,
   bookingCancelledEmail,
   bookingRejectedEmail,
+  bookingPaymentLinkEmail,
 } from './email.templates';
 
 export function buildBookingEmailData(booking: {
@@ -71,6 +72,10 @@ class NotificationService {
     data: BookingEmailData,
   ): Promise<void> {
     await this.send(to, bookingRejectedEmail(data), 'booking_rejected');
+  }
+
+  async sendPaymentLink(to: string, data: BookingEmailData, paymentUrl: string): Promise<void> {
+    await this.send(to, bookingPaymentLinkEmail(data, paymentUrl), 'booking_payment_link');
   }
 }
 

@@ -1,36 +1,31 @@
 import { CarStatus } from '@prisma/client';
+import { prisma } from '../../config/database';
 
 import { AppError, ErrorCode } from '../../core/errors/AppError';
 import { normalizePagination } from '../../core/utils/pagination';
-import cloudinary, { signUploadRequest } from '../../config/cloudinary';
 import { carRepository } from './car.repository';
 import type { CarWithRelations } from '../../prisma/types';
-import logger from '../../config/logger';
+import { r2StorageService } from '../storage/r2.service';
 
 export class CarService {
 
-  // ── Secure Signature Generator for Client Side Direct Uploads ──────────────
-
-  getUploadSignature(folder: string) {
-    const timestamp = Math.round(new Date().getTime() / 1000);
-    const params = { timestamp, folder };
-    
-    // Generates the HMAC-SHA256 signature securely using the apiSecret kept on the server
-    const signature = signUploadRequest(params);
-    const config = cloudinary.config();
-
-    return {
-      signature,
-      timestamp,
-      apiKey: config.api_key || '',
-      cloudName: config.cloud_name || '',
-      folder,
-    };
+  async createImageUploadTargets(carId: string, files: Array<{ fileName: string; contentType: string; size: number }>) {
+    const car = await carRepository.findById(carId);
+    if (!car) throw new AppError('Car not found.', ErrorCode.NOT_FOUND);
+    if (files.length === 0 || files.length > 12) throw new AppError('Between one and twelve images are required.', ErrorCode.BAD_USER_INPUT);
+    return files.map((file) => {
+      if (!file.fileName || file.fileName.length > 160 || file.size <= 0 || file.size > 10_000_000) throw new AppError('Vehicle image metadata is invalid.', ErrorCode.BAD_USER_INPUT);
+      if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.contentType)) throw new AppError('Vehicle images must be JPEG, PNG, or WebP.', ErrorCode.BAD_USER_INPUT);
+      const key = r2StorageService.createVehicleKey(carId, file.fileName);
+      return r2StorageService.createUploadUrl(key, 'public', file.contentType);
+    });
   }
+
 
   // ── CRUD Mutations Updated ─────────────────────────────────────────────────
 
   async addCar(input: {
+    branchId: string;
     modelId:       string;
     plateNumber:   string;
     fuelTypeId?:   string;
@@ -38,12 +33,15 @@ export class CarService {
     status?:       CarStatus;
     primaryImage?: { url: string; publicId: string }; 
   }): Promise<CarWithRelations> {
-    const existing = await carRepository.findByPlate(input.plateNumber);
+    const branch = await prisma.branch.findFirst({ where: { id: input.branchId, active: true } });
+    if (!branch) throw new AppError('Select an active branch.', ErrorCode.BAD_USER_INPUT);
+    const existing = await carRepository.findByPlate(input.plateNumber.trim().toUpperCase());
     if (existing) {
       throw new AppError('A car with this plate number already exists.', ErrorCode.ALREADY_EXISTS);
     }
 
     return carRepository.create({
+      branchId: input.branchId,
       modelId:              input.modelId,
       plateNumber:          input.plateNumber.toUpperCase(),
       fuelTypeId:           input.fuelTypeId,
@@ -63,15 +61,12 @@ export class CarService {
     const car = await carRepository.findById(id);
     if (!car) throw new AppError('Car not found.', ErrorCode.NOT_FOUND);
 
-    // If updating/overwriting the primary image, clean up the previous file on Cloudinary first
+    // If updating the primary image, remove the former R2 object first.
     if (input.primaryImage && car.primaryImagePublicId) {
       try {
-        await cloudinary.uploader.destroy(car.primaryImagePublicId);
+        await r2StorageService.deletePublicVehicleImage(car.primaryImagePublicId);
       } catch (err) {
-        logger.error('Failed to clean old primary image from Cloudinary on update', { 
-          publicId: car.primaryImagePublicId, 
-          error: err 
-        });
+        void err;
       }
     }
 
@@ -110,12 +105,12 @@ export class CarService {
       }
     }
 
-    // Destroy every single asset associated with the car on Cloudinary
+    // Remove every stored R2 object associated with the car.
     for (const publicId of publicIdsToDelete) {
       try {
-        await cloudinary.uploader.destroy(publicId);
+        await r2StorageService.deletePublicVehicleImage(publicId);
       } catch (err) {
-        logger.error('Failed to destroy Cloudinary asset on car deletion', { publicId, error: err });
+        void err;
       }
     }
 
@@ -135,6 +130,7 @@ export class CarService {
       brandId?:    string;
       modelId?:    string;
       fuelTypeId?: string;
+      branchId?:   string;
       minPrice?:   number;
       maxPrice?:   number;
       search?:     string;
@@ -149,6 +145,7 @@ export class CarService {
     startDate:   string,
     endDate:     string,
     pagination?: { page?: number; pageSize?: number },
+    branchId?: string,
   ) {
     const start = new Date(startDate);
     const end   = new Date(endDate);
@@ -158,7 +155,7 @@ export class CarService {
     if (start >= end) {
       throw new AppError('startDate must be before endDate.', ErrorCode.BAD_USER_INPUT);
     }
-    return carRepository.findAvailable(start, end, normalizePagination(pagination));
+    return carRepository.findAvailable(start, end, normalizePagination(pagination), branchId);
   }
 
   getCarsByStatus(
@@ -185,15 +182,12 @@ export class CarService {
     const updated = await carRepository.addImages(carId, images);
 
     if (setPrimary && images[0]) {
-      // Clean up previous unique primary image from Cloudinary to avoid leaks
-      if (car.primaryImagePublicId) {
+      // Remove the former R2 primary image to avoid orphaned objects.
+      if (car.primaryImagePublicId && !car.images.some(image => image.publicId === car.primaryImagePublicId)) {
         try {
-          await cloudinary.uploader.destroy(car.primaryImagePublicId);
+          await r2StorageService.deletePublicVehicleImage(car.primaryImagePublicId);
         } catch (err) {
-          logger.error('Failed to clean up old primary image during pointer swap', {
-            publicId: car.primaryImagePublicId,
-            error: err
-          });
+          void err;
         }
       }
       return carRepository.update(carId, { 
@@ -208,15 +202,22 @@ export class CarService {
     const image = await carRepository.findImageById(imageId);
     if (!image) throw new AppError('Image not found.', ErrorCode.NOT_FOUND);
 
-    // Clean file from Cloudinary securely using the tracked public ID
+    const car = await carRepository.findById(image.carId);
+    if (!car) throw new AppError('Car not found.', ErrorCode.NOT_FOUND);
+    if (car.primaryImagePublicId === image.publicId) {
+      const next = car.images.find(other => other.id !== imageId);
+      await carRepository.update(car.id, {
+        primaryImageUrl: next?.url ?? '',
+        primaryImagePublicId: next?.publicId ?? null,
+      });
+    }
+
+    // Remove the R2 object using the tracked key.
     if (image.publicId) {
       try {
-        await cloudinary.uploader.destroy(image.publicId);
+        await r2StorageService.deletePublicVehicleImage(image.publicId);
       } catch (err) {
-        logger.error('Failed to destroy car image from Cloudinary', { 
-          publicId: image.publicId, 
-          error: err 
-        });
+        void err;
       }
     }
 
@@ -234,15 +235,12 @@ export class CarService {
     }
 
     // Safety: Clean up previous primary image ONLY if it was unique and not part of the additional image gallery.
-    const isOldPrimaryShared = car.images.some(img => img.url === car.primaryImageUrl && img.id !== imageId);
+    const isOldPrimaryShared = car.images.some(img => img.url === car.primaryImageUrl);
     if (car.primaryImagePublicId && !isOldPrimaryShared && car.primaryImagePublicId !== image.publicId) {
       try {
-        await cloudinary.uploader.destroy(car.primaryImagePublicId);
+        await r2StorageService.deletePublicVehicleImage(car.primaryImagePublicId);
       } catch (err) {
-        logger.error('Failed to clear old primary image from Cloudinary', {
-          publicId: car.primaryImagePublicId,
-          error: err
-        });
+        void err;
       }
     }
 
@@ -272,7 +270,7 @@ export class CarService {
   async scheduleCarMaintenance(id: string): Promise<CarWithRelations> {
     const car = await carRepository.findById(id);
     if (!car) throw new AppError('Car not found.', ErrorCode.NOT_FOUND);
-    return carRepository.update(id, { status: CarStatus.UNAVAILABLE });
+    return carRepository.update(id, { status: CarStatus.MAINTENANCE });
   }
 
   // ── Availability Calendar Updated (Timezone-Agnostic String Comparison) ───
@@ -302,7 +300,7 @@ export class CarService {
 
       result.push({
         date:      dateStr,
-        available: !booking && car.status !== CarStatus.UNAVAILABLE,
+        available: !booking && car.status === CarStatus.AVAILABLE,
         bookingId: booking?.id ?? null,
       });
     }

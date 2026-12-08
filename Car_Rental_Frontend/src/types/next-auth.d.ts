@@ -1,11 +1,12 @@
 import { DefaultSession, DefaultUser } from "next-auth";
+import type { ApplicationRole } from '@/lib/permissions';
 
 declare module "next-auth" {
   interface User extends DefaultUser {
     id:           string;
     fullName:     string;
     email:        string;
-    role:         string;
+    role:         ApplicationRole;
     phoneNumber?: string;
     avatarUrl?:   string;
     accessToken?: string;
@@ -14,11 +15,10 @@ declare module "next-auth" {
 
   interface Session extends DefaultSession {
     accessToken?:  string;
-    refreshToken?: string; // <-- Added: Registers refresh token on the root of session [1]
     error?:        string;
     user: {
       id?:       string;
-      role?:     string;
+      role?:     ApplicationRole;
       fullName?: string;
       name?:     string | null;
       email?:    string | null;
@@ -32,7 +32,7 @@ declare module "next-auth/jwt" {
     accessToken?:        string;
     refreshToken?:       string; // Already present
     accessTokenExpires?: number; // Already present
-    role?:               string;
+    role?:               ApplicationRole;
     fullName?:           string;
     id?:                 string;
     error?:              string;

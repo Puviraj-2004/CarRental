@@ -26,13 +26,23 @@ import DialogTitle from '@mui/material/DialogTitle';
 import AddRoundedIcon from '@mui/icons-material/AddRounded';
 import DeleteRoundedIcon from '@mui/icons-material/DeleteRounded';
 import EditRoundedIcon from '@mui/icons-material/EditRounded';
-import PhotoLibraryRoundedIcon from '@mui/icons-material/PhotoLibraryRounded';
+import BuildRoundedIcon from '@mui/icons-material/BuildRounded';
 import Link from 'next/link';
+import TextField from '@mui/material/TextField';
+import MenuItem from '@mui/material/MenuItem';
+import Pagination from '@mui/material/Pagination';
 import type { Car } from '../../hooks/useCar';
 
 interface AdminCarsViewProps {
   t: (path: string) => string;
   cars: Car[];
+  weeklyHref: string;
+  branches: Array<{ id: string; name: string }>;
+  branchId: string; status: string; search: string; page: number; totalPages: number;
+  onBranchChange: (value: string) => void;
+  onStatusChange: (value: string) => void;
+  onSearchChange: (value: string) => void;
+  onPageChange: (value: number) => void;
   loading: boolean;
   error: string | null;
   onDelete: (id: string) => void;
@@ -42,6 +52,9 @@ interface AdminCarsViewProps {
 export const AdminCarsView: React.FC<AdminCarsViewProps> = ({
   t,
   cars,
+  weeklyHref,
+  branches, branchId, status, search, page, totalPages,
+  onBranchChange, onStatusChange, onSearchChange, onPageChange,
   loading,
   error,
   onDelete,
@@ -68,7 +81,7 @@ export const AdminCarsView: React.FC<AdminCarsViewProps> = ({
   };
 
   return (
-    <Box sx={{ width: '100%', maxWidth: '1200px', mx: 'auto', py: 2 }}>
+    <Box sx={{ width: '100%', maxWidth: '1600px', mx: 'auto', py: 2 }}>
       <Box sx={{ display: 'flex', flexDirection: { xs: 'column', sm: 'row' }, justifyContent: 'space-between', alignItems: { xs: 'flex-start', sm: 'center' }, gap: 2, mb: 4 }}>
         <Box>
           <Typography variant="h4" sx={{ fontWeight: 800, mb: 1, color: 'text.primary', letterSpacing: '-0.5px' }}>
@@ -78,19 +91,37 @@ export const AdminCarsView: React.FC<AdminCarsViewProps> = ({
             {t('adminCars.list.subtitle')}
           </Typography>
         </Box>
-        <Tooltip title={t('adminCars.list.addBtn')}>
-          <IconButton
-            color="primary"
+        <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1} sx={{ width: { xs: '100%', sm: 'auto' } }}>
+          <Button variant="outlined" component={Link} href={weeklyHref}>Weekly view</Button>
+          <Button
+            variant="contained"
+            startIcon={<AddRoundedIcon />}
             component={Link}
             href="/admin/cars/add"
-            sx={{ border: 1, borderColor: 'divider', borderRadius: '8px', alignSelf: { xs: 'flex-end', sm: 'auto' } }}
+            sx={{ alignSelf: { xs: 'stretch', sm: 'auto' } }}
           >
-            <AddRoundedIcon />
-          </IconButton>
-        </Tooltip>
+            {t('adminCars.list.addBtn')}
+          </Button>
+        </Stack>
       </Box>
 
+      <Card variant="outlined" sx={{ p: 2, mb: 3 }}>
+        <Stack direction={{ xs: 'column', md: 'row' }} spacing={2}>
+          <TextField label="Search plate, brand or model" value={search} onChange={e => onSearchChange(e.target.value)} fullWidth />
+          <TextField select label="Branch" value={branchId} onChange={e => onBranchChange(e.target.value)} sx={{ minWidth: { md: 210 } }}>
+            <MenuItem value="">All branches</MenuItem>
+            <MenuItem value="__unassigned">Unassigned vehicles</MenuItem>
+            {branches.map(branch => <MenuItem key={branch.id} value={branch.id}>{branch.name}</MenuItem>)}
+          </TextField>
+          <TextField select label="Status" value={status} onChange={e => onStatusChange(e.target.value)} sx={{ minWidth: { md: 190 } }}>
+            <MenuItem value="">All statuses</MenuItem>
+            {['AVAILABLE', 'RESERVED', 'RENTED', 'UNAVAILABLE', 'MAINTENANCE'].map(value => <MenuItem key={value} value={value}>{value}</MenuItem>)}
+          </TextField>
+        </Stack>
+      </Card>
+
       {error && <Alert severity="error" sx={{ mb: 4, borderRadius: '8px' }}>{error}</Alert>}
+
 
       {loading ? (
         <Box sx={{ display: 'flex', justifyContent: 'center', py: 8 }}>
@@ -108,6 +139,7 @@ export const AdminCarsView: React.FC<AdminCarsViewProps> = ({
                   <TableRow>
                     <TableCell sx={{ fontWeight: 700, color: 'text.secondary' }}>{t('adminCars.list.table.car')}</TableCell>
                     <TableCell sx={{ fontWeight: 700, color: 'text.secondary' }}>{t('adminCars.list.table.plate')}</TableCell>
+                    <TableCell sx={{ fontWeight: 700, color: 'text.secondary' }}>Branch</TableCell>
                     <TableCell sx={{ fontWeight: 700, color: 'text.secondary' }}>{t('adminCars.list.table.price')}</TableCell>
                     <TableCell sx={{ fontWeight: 700, color: 'text.secondary' }}>{t('adminCars.list.table.status')}</TableCell>
                     <TableCell sx={{ fontWeight: 700, color: 'text.secondary', textAlign: 'right' }}>{t('adminCars.list.table.actions')}</TableCell>
@@ -135,6 +167,7 @@ export const AdminCarsView: React.FC<AdminCarsViewProps> = ({
                         </Stack>
                       </TableCell>
                       <TableCell sx={{ fontFamily: 'monospace', fontWeight: 600 }}>{car.plateNumber}</TableCell>
+                      <TableCell>{branches.find(branch => branch.id === car.branchId)?.name ?? 'Unassigned'}</TableCell>
                       <TableCell sx={{ fontWeight: 700, color: 'primary.main' }}>
                         {Number(car.basePrice).toFixed(2)} €
                       </TableCell>
@@ -148,10 +181,8 @@ export const AdminCarsView: React.FC<AdminCarsViewProps> = ({
                       </TableCell>
                       <TableCell sx={{ textAlign: 'right' }}>
                         <Stack direction="row" spacing={0.5} justifyContent="flex-end">
-                          <Tooltip title={t('adminCars.list.gallery')}>
-                            <IconButton component={Link} href={`/admin/cars/${car.id}/gallery`} size="small">
-                              <PhotoLibraryRoundedIcon fontSize="small" />
-                            </IconButton>
+                          <Tooltip title="Vehicle operations">
+                            <IconButton component={Link} href={`/admin/cars/${car.id}/operations`} size="small"><BuildRoundedIcon fontSize="small" /></IconButton>
                           </Tooltip>
                           <Tooltip title={t('common.edit')}>
                             <IconButton component={Link} href={`/admin/cars/${car.id}`} size="small">
@@ -215,13 +246,13 @@ export const AdminCarsView: React.FC<AdminCarsViewProps> = ({
                   <Grid item xs={6} sx={{ textAlign: 'right', fontWeight: 700, color: 'primary.main' }}>
                     {Number(car.basePrice).toFixed(2)} €
                   </Grid>
+                  <Grid item xs={6}><strong>Branch:</strong></Grid>
+                  <Grid item xs={6} sx={{ textAlign: 'right' }}>{branches.find(branch => branch.id === car.branchId)?.name ?? 'Unassigned'}</Grid>
                 </Grid>
 
                 <Stack direction="row" spacing={0.75} justifyContent="flex-end">
-                  <Tooltip title={t('adminCars.list.gallery')}>
-                    <IconButton component={Link} href={`/admin/cars/${car.id}/gallery`} size="small">
-                      <PhotoLibraryRoundedIcon fontSize="small" />
-                    </IconButton>
+                  <Tooltip title="Vehicle operations">
+                    <IconButton component={Link} href={`/admin/cars/${car.id}/operations`} size="small"><BuildRoundedIcon fontSize="small" /></IconButton>
                   </Tooltip>
                   <Tooltip title={t('common.edit')}>
                     <IconButton component={Link} href={`/admin/cars/${car.id}`} size="small">
@@ -246,6 +277,8 @@ export const AdminCarsView: React.FC<AdminCarsViewProps> = ({
           </Box>
         </Box>
       )}
+
+      {totalPages > 1 && <Box sx={{ display: 'flex', justifyContent: 'center', mt: 3 }}><Pagination page={page} count={totalPages} onChange={(_, value) => onPageChange(value)} color="primary" /></Box>}
 
       <Dialog
         open={deleteDialogOpen}

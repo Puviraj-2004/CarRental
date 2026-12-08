@@ -139,3 +139,16 @@ export const adminLimiter = rateLimit({
   store: createStore(),
   keyGenerator: keyFromRequest,
 });
+
+// Stripe retries are expected, but an unbounded endpoint can still be abused
+// to consume signature-verification and database resources.
+export const webhookLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: isProd ? 120 : 300,
+  message: { error: 'Too many webhook requests, please retry later.' },
+  standardHeaders: true,
+  legacyHeaders: false,
+  validate: false,
+  store: createStore(),
+  keyGenerator: keyFromRequest,
+});

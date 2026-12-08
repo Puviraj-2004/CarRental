@@ -5,6 +5,8 @@ import { RetryLink } from '@apollo/client/link/retry';
 import { createUploadLink } from 'apollo-upload-client'; 
 import { getCookie } from 'cookies-next';
 import { getSession, signOut } from 'next-auth/react';
+import { reportGlobalError } from './errorEvents';
+import { getErrorMetadata, getSafeErrorMessage } from './errorUtils';
 
 let csrfTokenCache: { token: string; expiresAt: number } | null = null;
 
@@ -54,12 +56,12 @@ const retryLink = new RetryLink({
   attempts: {
     max: 3,
     retryIf: (error, operation) => {
-      const sensitiveOps = new Set([
-        'createPayment',
-        'createBooking',
-        'register',
-      ]);
-      if (sensitiveOps.has(operation.operationName)) return false;
+      const isMutation = operation.query.definitions.some(
+        (definition) => definition.kind === 'OperationDefinition' && definition.operation === 'mutation',
+      );
+      // State-changing requests are never automatically retried. Stripe and
+      // other integrations must instead use server-side idempotency controls.
+      if (isMutation) return false;
 
       const serverError = error as unknown as GraphQLErrorPayload;
       const graphqlErrors = serverError?.result?.errors || [];
@@ -112,6 +114,16 @@ const errorLink = onError(({ graphQLErrors, networkError }) => {
         }
       });
     }
+  }
+
+  const firstGraphQLError = graphQLErrors?.[0];
+  const code = firstGraphQLError?.extensions?.code;
+  if (networkError || code === 'INTERNAL_SERVER_ERROR' || code === 'SERVICE_UNAVAILABLE') {
+    const source = graphQLErrors?.length ? { graphQLErrors } : { networkError };
+    reportGlobalError({
+      message: getSafeErrorMessage(source, 'Le service est momentanément inaccessible. Veuillez réessayer.'),
+      requestId: getErrorMetadata(source).requestId,
+    });
   }
 });
 
