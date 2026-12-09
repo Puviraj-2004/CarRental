@@ -80,9 +80,9 @@ export default function ProfilePage() {
   }
 
   return (
-    <Container maxWidth="lg" sx={{ py: 5 }}>
+    <Container maxWidth="lg" sx={{ py: { xs: 3, md: 6 } }}>
       <Box sx={{ mb: 4 }}>
-        <Typography variant="h4" sx={{ fontWeight: 800, mb: 1 }}>
+        <Typography component="h1" variant="h2" sx={{ mb: 1 }}>
           Profile
         </Typography>
         <Typography variant="body1" color="text.secondary">
@@ -92,7 +92,7 @@ export default function ProfilePage() {
 
       <Grid container spacing={3}>
         <Grid item xs={12} md={7}>
-          <Card variant="outlined" sx={{ p: 3, borderRadius: '12px' }}>
+          <Card variant="outlined" sx={{ p: { xs: 2, sm: 3 }, borderRadius: 2 }}>
             <Typography variant="h6" sx={{ fontWeight: 800, mb: 3 }}>
               Account Details
             </Typography>
@@ -118,7 +118,7 @@ export default function ProfilePage() {
                 type="submit"
                 variant="contained"
                 disabled={updating}
-                sx={{ mt: 3, textTransform: 'none', fontWeight: 700, borderRadius: '8px' }}
+                sx={{ mt: 3, width: { xs: '100%', sm: 'auto' } }}
               >
                 {updating ? <CircularProgress size={20} color="inherit" /> : 'Save Profile'}
               </Button>
@@ -127,7 +127,7 @@ export default function ProfilePage() {
         </Grid>
 
         <Grid item xs={12} md={5}>
-          <Card variant="outlined" sx={{ p: 3, borderRadius: '12px', mb: 3 }}>
+          <Card variant="outlined" sx={{ p: { xs: 2, sm: 3 }, borderRadius: 2, mb: 3 }}>
             <Typography variant="h6" sx={{ fontWeight: 800, mb: 2 }}>
               Verification
             </Typography>
@@ -149,7 +149,7 @@ export default function ProfilePage() {
             )}
           </Card>
 
-          <Card variant="outlined" sx={{ p: 3, borderRadius: '12px' }}>
+          <Card variant="outlined" sx={{ p: { xs: 2, sm: 3 }, borderRadius: 2 }}>
             <Typography variant="h6" sx={{ fontWeight: 800, mb: 3 }}>
               Change Password
             </Typography>

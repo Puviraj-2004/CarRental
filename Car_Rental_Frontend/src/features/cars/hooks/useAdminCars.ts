@@ -17,6 +17,13 @@ export interface ImageInput {
   publicId: string;
 }
 
+export class VehiclePhotoUploadError extends Error {
+  constructor(public readonly carId: string, public readonly plateNumber: string, cause: unknown) {
+    super(`Vehicle ${plateNumber} was created, but its photos did not upload. Open the vehicle to retry. ${cause instanceof Error ? cause.message : ''}`);
+    this.name = 'VehiclePhotoUploadError';
+  }
+}
+
 export interface AddCarInput {
   branchId: string;
   modelId:      string;
@@ -24,7 +31,6 @@ export interface AddCarInput {
   fuelTypeId?:  string | null;
   basePrice:    number;
   status?:      'AVAILABLE' | 'RESERVED' | 'RENTED' | 'UNAVAILABLE' | 'MAINTENANCE' | null;
-  primaryImage?: File | null; // Standard browser File type for simple UI forms
   photos?: File[];
 }
 
@@ -32,7 +38,6 @@ export interface UpdateCarInput {
   plateNumber?:  string | null;
   fuelTypeId?:   string | null;
   basePrice?:    number | null;
-  primaryImage?: File | null; // Standard browser File type for simple UI forms
   photos?: File[];
 }
 
@@ -117,7 +122,6 @@ export const useAdminCars = (): UseAdminCarsReturn => {
           fuelTypeId:   input.fuelTypeId,
           basePrice:    input.basePrice,
           status:       input.status,
-          primaryImage: null,
         }
       }
     });
@@ -125,19 +129,13 @@ export const useAdminCars = (): UseAdminCarsReturn => {
       try {
         await executeUploadImages(result.data.addCar.id, input.photos, true);
       } catch (error) {
-        throw new Error(`Vehicle ${result.data.addCar.plateNumber} was created, but its photos did not upload. Open this vehicle to retry. ${error instanceof Error ? error.message : ''}`);
+        throw new VehiclePhotoUploadError(result.data.addCar.id, result.data.addCar.plateNumber, error);
       }
     }
     return result;
   };
 
   const executeUpdate = async (id: string, input: UpdateCarInput) => {
-    let primaryImageMeta: ImageInput | null = null;
-
-    if (input.primaryImage) {
-      primaryImageMeta = await uploadToR2(id, input.primaryImage);
-    }
-
     const result = await updateCar({
       variables: {
         id,
@@ -145,11 +143,16 @@ export const useAdminCars = (): UseAdminCarsReturn => {
           plateNumber:  input.plateNumber,
           fuelTypeId:   input.fuelTypeId,
           basePrice:    input.basePrice,
-          primaryImage: primaryImageMeta,
         }
       }
     });
-    if (input.photos?.length) await executeUploadImages(id, input.photos, false);
+    if (input.photos?.length) {
+      try {
+        await executeUploadImages(id, input.photos, false);
+      } catch (error) {
+        throw new Error(`Vehicle details were saved, but photos did not upload. Retry the photo upload. ${error instanceof Error ? error.message : ''}`);
+      }
+    }
     return result;
   };
 

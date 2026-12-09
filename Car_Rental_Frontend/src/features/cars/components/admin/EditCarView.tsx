@@ -1,227 +1,77 @@
 'use client';
 
-import React, { useState, useEffect, useRef } from 'react';
-import Box from '@mui/material/Box';
-import Typography from '@mui/material/Typography';
-import Button from '@mui/material/Button';
-import Container from '@mui/material/Container';
-import Alert from '@mui/material/Alert';
-import CircularProgress from '@mui/material/CircularProgress';
-import Grid from '@mui/material/Grid';
-import Card from '@mui/material/Card';
-import TextField from '@mui/material/TextField';
-import MenuItem from '@mui/material/MenuItem';
-import FormControl from '@mui/material/FormControl';
-import FormLabel from '@mui/material/FormLabel';
-import IconButton from '@mui/material/IconButton';
-import CloudUploadIcon from '@mui/icons-material/CloudUpload';
-import CloseIcon from '@mui/icons-material/Close';
 import Link from 'next/link';
+import Alert from '@mui/material/Alert';
+import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
+import Card from '@mui/material/Card';
+import CircularProgress from '@mui/material/CircularProgress';
+import MenuItem from '@mui/material/MenuItem';
+import Stack from '@mui/material/Stack';
+import TextField from '@mui/material/TextField';
+import Typography from '@mui/material/Typography';
 import { VehicleImagesField } from './VehicleImagesField';
+import type { VehicleFormErrors } from './vehicleFormErrors';
 import type { DetailedCar } from '../../hooks/useCarDetails';
 
 interface EditCarViewProps {
   t: (path: string) => string;
   car: DetailedCar;
-  onSubmit: (e: React.FormEvent<HTMLFormElement>) => void;
+  branchName: string;
+  onSubmit: (event: React.FormEvent<HTMLFormElement>) => void;
   error: string | null;
+  fieldErrors: VehicleFormErrors;
+  onClearErrors: () => void;
   success: boolean;
   loading: boolean;
-  brands: Array<{ id: string; name: string }>;
-  models: Array<{ id: string; name: string; brand: { id: string } }>;
   fuelTypes: Array<{ id: string; name: string }>;
   photos: File[];
   setPhotos: (files: File[]) => void;
-  onRemoveImage: (id: string) => void;
-  onSetCover: (id: string) => void;
+  onRemoveImage: (id: string) => void | Promise<void>;
+  onSetCover: (id: string) => void | Promise<void>;
 }
 
-export const EditCarView: React.FC<EditCarViewProps> = ({
-  t,
-  car,
-  onSubmit,
-  error,
-  success,
-  loading,
-  brands,
-  models,
-  fuelTypes,
-  photos,
-  setPhotos,
-  onRemoveImage,
-  onSetCover,
-}) => {
-  const [selectedBrandId, setSelectedBrandId] = useState('');
-  const [selectedModelId, setSelectedModelId] = useState('');
-  useEffect(() => {
-    if (car.model?.brand?.id) {
-      setSelectedBrandId(car.model.brand.id);
-    }
-    if (car.model?.id) {
-      setSelectedModelId(car.model.id);
-    }
-  }, [car]);
+export function EditCarView({ t, car, branchName, onSubmit, error, fieldErrors, onClearErrors, success, loading, fuelTypes, photos, setPhotos, onRemoveImage, onSetCover }: EditCarViewProps) {
+  return <Box sx={{ maxWidth: 960, mx: 'auto', py: { xs: 1, md: 3 } }}>
+    <Stack direction={{ xs: 'column', sm: 'row' }} justifyContent="space-between" gap={1} sx={{ mb: 3 }}>
+      <Box><Typography variant="h4" sx={{ fontWeight: 800, mb: .5 }}>{t('adminCars.edit.title')}</Typography><Typography color="text.secondary">{car.model.brand.name} {car.model.name} · {car.plateNumber}</Typography></Box>
+      <Button component={Link} href="/admin/cars" variant="outlined" sx={{ alignSelf: { xs: 'stretch', sm: 'flex-start' } }}>Back to vehicles</Button>
+    </Stack>
+    {error && <Alert severity="error" sx={{ mb: 2 }} role="alert">{error}</Alert>}
+    {success && <Alert severity="success" sx={{ mb: 2 }} role="status">Vehicle details and photos saved.</Alert>}
 
-  const filteredModels = models.filter((m) => m.brand.id === selectedBrandId);
+    <Box component="form" noValidate onSubmit={onSubmit} onChange={onClearErrors}>
+      <Stack spacing={2.5}>
+        <Card variant="outlined" sx={{ p: { xs: 2, sm: 3 }, borderRadius: 2 }}>
+          <Typography variant="h6" sx={{ fontWeight: 800, mb: .5 }}>Vehicle identity and location</Typography>
+          <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>Brand and model are fixed for this vehicle. Branch assignments and transfers are managed on the Branches page. Rental and maintenance workflows update the fleet status.</Typography>
+          <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, minmax(0, 1fr))' }, gap: 1.5, mb: 2 }}>
+            <Box><Typography variant="body2" color="text.secondary">Brand and model</Typography><Typography sx={{ fontWeight: 750 }}>{car.model.brand.name} {car.model.name}</Typography></Box>
+            <Box><Typography variant="body2" color="text.secondary">Assigned branch</Typography><Typography sx={{ fontWeight: 750 }}>{branchName}</Typography></Box>
+            <Box><Typography variant="body2" color="text.secondary">Fleet status</Typography><Typography sx={{ fontWeight: 750 }}>{car.status}</Typography></Box>
+          </Box>
+          <Stack direction="row" flexWrap="wrap" gap={1}><Button component={Link} href="/admin/branches" variant="outlined" size="small">Manage branch</Button><Button component={Link} href={`/admin/cars/${car.id}/operations`} variant="outlined" size="small">Maintenance and inspections</Button></Stack>
+        </Card>
 
-  return (
-    <Container maxWidth="md" disableGutters sx={{ py: { xs: 1, md: 3 } }}>
-      <Card variant="outlined" sx={{ p: { xs: 3, md: 5 }, borderRadius: '16px', boxShadow: '0 4px 20px rgba(0,0,0,0.05)' }}>
-        <Typography variant="h4" sx={{ fontWeight: 800, mb: 1, letterSpacing: '-0.5px' }}>
-          {t('adminCars.edit.title')}
-        </Typography>
-        <Typography variant="body1" sx={{ color: 'text.secondary', mb: 4 }}>
-          {t('adminCars.edit.subtitle')}
-        </Typography>
+        <Card variant="outlined" sx={{ p: { xs: 2, sm: 3 }, borderRadius: 2 }}>
+          <Typography variant="h6" sx={{ fontWeight: 800, mb: .5 }}>Editable details</Typography>
+          <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>Update the registration and daily price, then save below.</Typography>
+          <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, minmax(0, 1fr))' }, gap: 2 }}>
+            <TextField label={t('adminCars.add.plateNumber')} name="plateNumber" defaultValue={car.plateNumber} disabled={loading} error={!!fieldErrors.plateNumber} helperText={fieldErrors.plateNumber || 'Use the plate shown on the vehicle.'} required inputProps={{ maxLength: 32 }} />
+            <TextField select label={t('adminCars.add.fuelType')} name="fuelTypeId" defaultValue={car.fuelType?.id || ''} disabled={loading}>
+              <MenuItem value="">Not specified</MenuItem>{fuelTypes.map(fuel => <MenuItem key={fuel.id} value={fuel.id}>{fuel.name}</MenuItem>)}
+            </TextField>
+            <TextField label={t('adminCars.add.basePrice')} name="basePrice" type="number" defaultValue={car.basePrice} disabled={loading} error={!!fieldErrors.basePrice} helperText={fieldErrors.basePrice || 'Price per day in EUR.'} required inputProps={{ step: '0.01', min: '0.01' }} />
+          </Box>
+        </Card>
 
-        {error && <Alert severity="error" sx={{ mb: 3, borderRadius: '8px' }}>{error}</Alert>}
-        {success && <Alert severity="success" sx={{ mb: 3, borderRadius: '8px' }}>{t('adminCars.edit.success')}</Alert>}
+        <Card variant="outlined" sx={{ p: { xs: 2, sm: 3 }, borderRadius: 2 }}><Typography variant="h6" sx={{ fontWeight: 800, mb: 1 }}>Vehicle photos</Typography><VehicleImagesField files={photos} onChange={setPhotos} existing={car.images} coverUrl={car.primaryImageUrl} onRemoveExisting={onRemoveImage} onSetCover={onSetCover} disabled={loading} /></Card>
 
-        <Box component="form" onSubmit={onSubmit}>
-          <Grid container spacing={3}>
-            
-            <Grid item xs={12} sm={6}>
-              <FormControl fullWidth required>
-                <FormLabel sx={{ fontWeight: 600, mb: 1, color: 'text.primary', fontSize: '14px' }}>
-                  {t('cars.catalog.filters.brand')}
-                </FormLabel>
-                <TextField
-                  select
-                  required
-                  value={selectedBrandId}
-                  disabled={loading}
-                  onChange={(e) => {
-                    setSelectedBrandId(e.target.value);
-                    setSelectedModelId('');
-                  }}
-                  variant="outlined"
-                  InputProps={{ sx: { borderRadius: '8px' } }}
-                >
-                  <MenuItem value="">{t('cars.catalog.filters.allBrands')}</MenuItem>
-                  {brands.map((b) => (
-                    <MenuItem key={b.id} value={b.id}>{b.name}</MenuItem>
-                  ))}
-                </TextField>
-              </FormControl>
-            </Grid>
-
-            <Grid item xs={12} sm={6}>
-              <FormControl fullWidth required>
-                <FormLabel sx={{ fontWeight: 600, mb: 1, color: 'text.primary', fontSize: '14px' }}>
-                  {t('cars.catalog.filters.model')}
-                </FormLabel>
-                <TextField
-                  select
-                  name="modelId"
-                  required
-                  value={selectedModelId}
-                  disabled={!selectedBrandId || loading}
-                  onChange={(e) => setSelectedModelId(e.target.value)}
-                  variant="outlined"
-                  InputProps={{ sx: { borderRadius: '8px' } }}
-                >
-                  <MenuItem value="">{t('cars.catalog.filters.allModels')}</MenuItem>
-                  {filteredModels.map((m) => (
-                    <MenuItem key={m.id} value={m.id}>{m.name}</MenuItem>
-                  ))}
-                </TextField>
-              </FormControl>
-            </Grid>
-
-            <Grid item xs={12} sm={6}>
-              <FormControl fullWidth required>
-                <FormLabel sx={{ fontWeight: 600, mb: 1, color: 'text.primary', fontSize: '14px' }}>
-                  {t('adminCars.add.plateNumber')}
-                </FormLabel>
-                <TextField
-                  name="plateNumber"
-                  required
-                  disabled={loading}
-                  defaultValue={car.plateNumber}
-                  placeholder="AA-123-AA"
-                  variant="outlined"
-                  InputProps={{ sx: { borderRadius: '8px' } }}
-                />
-              </FormControl>
-            </Grid>
-
-            <Grid item xs={12} sm={6}>
-              <FormControl fullWidth>
-                <FormLabel sx={{ fontWeight: 600, mb: 1, color: 'text.primary', fontSize: '14px' }}>
-                  {t('adminCars.add.fuelType')}
-                </FormLabel>
-                <TextField
-                  select
-                  name="fuelTypeId"
-                  disabled={loading}
-                  defaultValue={car.fuelType?.id || ''}
-                  variant="outlined"
-                  InputProps={{ sx: { borderRadius: '8px' } }}
-                >
-                  <MenuItem value="">{t('cars.catalog.filters.allFuels')}</MenuItem>
-                  {fuelTypes.map((f) => (
-                    <MenuItem key={f.id} value={f.id}>{f.name}</MenuItem>
-                  ))}
-                </TextField>
-              </FormControl>
-            </Grid>
-
-            <Grid item xs={12} sm={6}>
-              <FormControl fullWidth required>
-                <FormLabel sx={{ fontWeight: 600, mb: 1, color: 'text.primary', fontSize: '14px' }}>
-                  {t('adminCars.add.basePrice')}
-                </FormLabel>
-                <TextField
-                  name="basePrice"
-                  type="number"
-                  disabled={loading}
-                  inputProps={{ step: '0.01', min: '0.01' }}
-                  defaultValue={car.basePrice}
-                  placeholder="49.99"
-                  variant="outlined"
-                  InputProps={{ sx: { borderRadius: '8px' } }}
-                />
-              </FormControl>
-            </Grid>
-
-            <Grid item xs={12}><VehicleImagesField files={photos} onChange={setPhotos} existing={car.images} coverUrl={car.primaryImageUrl} onRemoveExisting={onRemoveImage} onSetCover={onSetCover} disabled={loading} /></Grid>
-
-            <Grid item xs={12} sx={{ mt: 2 }}>
-              <Box sx={{ display: 'flex', flexDirection: { xs: 'column', sm: 'row' }, gap: 2 }}>
-                <Button
-                  component={Link}
-                  href="/admin/cars"
-                  variant="outlined"
-                  fullWidth
-                  size="large"
-                  disabled={loading}
-                  sx={{ py: 1.5, borderRadius: '8px', fontWeight: 700, textTransform: 'none' }}
-                >
-                  {t('adminCars.common.cancel')}
-                </Button>
-                <Button
-                  type="submit"
-                  variant="contained"
-                  fullWidth
-                  size="large"
-                  disabled={loading}
-                  sx={{ py: 1.5, borderRadius: '8px', fontWeight: 700, textTransform: 'none' }}
-                >
-                  {loading ? (
-                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                      <CircularProgress size={20} color="inherit" />
-                      <Typography variant="body2" sx={{ fontWeight: 700 }}>Uploading to Cloud...</Typography>
-                    </Box>
-                  ) : (
-                    t('adminCars.edit.submit')
-                  )}
-                </Button>
-              </Box>
-            </Grid>
-
-          </Grid>
-        </Box>
-      </Card>
-    </Container>
-  );
-};
+        <Stack direction={{ xs: 'column-reverse', sm: 'row' }} justifyContent="flex-end" gap={1.5}>
+          <Button component={Link} href="/admin/cars" variant="outlined" disabled={loading}>Back to list</Button>
+          <Button type="submit" variant="contained" size="large" disabled={loading} sx={{ minWidth: 170 }}>{loading ? <><CircularProgress size={18} color="inherit" sx={{ mr: 1 }} />Saving details and photos…</> : t('adminCars.edit.submit')}</Button>
+        </Stack>
+      </Stack>
+    </Box>
+  </Box>;
+}

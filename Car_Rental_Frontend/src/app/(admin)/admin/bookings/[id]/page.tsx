@@ -30,6 +30,8 @@ const GET_ADMIN_BOOKING_DETAILS_QUERY = gql`
       userId
       startDate
       endDate
+      pickupBranchId
+      returnBranchId
       numberOfDays
       basePrice
       totalPrice
@@ -88,7 +90,9 @@ const GET_ADMIN_BOOKING_DETAILS_QUERY = gql`
         idExpiry
         address
       }
+      drivers { id role status }
     }
+    branches { id name }
     paymentMethods {
       id
       name
@@ -172,7 +176,7 @@ const FieldRow = ({ label, value }: { label: string; value: React.ReactNode }) =
     <Typography variant="body2" color="text.secondary" sx={{ fontWeight: 600 }}>
       {label}
     </Typography>
-    <Typography variant="body2" sx={{ fontWeight: 700, textAlign: 'right', overflowWrap: 'anywhere' }}>
+    <Typography component="div" variant="body2" sx={{ fontWeight: 700, textAlign: 'right', overflowWrap: 'anywhere' }}>
       {value || '-'}
     </Typography>
   </Box>
@@ -189,7 +193,7 @@ const StatusBadge = ({ status }: { status: string }) => {
           : { bgcolor: 'warning.light', color: 'warning.dark' };
 
   return (
-    <Box sx={{ display: 'inline-block', px: 1.5, py: 0.5, borderRadius: '8px', fontSize: 12, fontWeight: 800, ...tone }}>
+    <Box component="span" sx={{ display: 'inline-block', px: 1.5, py: 0.5, borderRadius: '8px', fontSize: 12, fontWeight: 800, ...tone }}>
       {status}
     </Box>
   );
@@ -204,7 +208,9 @@ export default function AdminBookingDetailsPage() {
   const [paymentLink, setPaymentLink] = React.useState('');
   const [refundDialogOpen, setRefundDialogOpen] = React.useState(false);
   const [cancelStatusDialogOpen, setCancelStatusDialogOpen] = React.useState(false);
+  const [startStatusDialogOpen, setStartStatusDialogOpen] = React.useState(false);
   const [completeStatusDialogOpen, setCompleteStatusDialogOpen] = React.useState(false);
+  const [secondaryStatus, setSecondaryStatus] = React.useState<'REJECTED' | 'EXPIRED' | null>(null);
 
   const { data, loading, error, refetch } = useQuery(GET_ADMIN_BOOKING_DETAILS_QUERY, {
     variables: { id: bookingId },
@@ -230,6 +236,7 @@ export default function AdminBookingDetailsPage() {
 
   const booking = data?.booking;
   const paymentMethods = data?.paymentMethods ?? [];
+  const branches: Array<{ id: string; name: string }> = data?.branches ?? [];
   const refundPreview = data?.refundPreview;
 
   React.useEffect(() => {
@@ -246,6 +253,10 @@ export default function AdminBookingDetailsPage() {
     }
     if (status === 'COMPLETED') {
       setCompleteStatusDialogOpen(true);
+      return;
+    }
+    if (status === 'ONGOING') {
+      setStartStatusDialogOpen(true);
       return;
     }
     try {
@@ -267,6 +278,17 @@ export default function AdminBookingDetailsPage() {
     }
   };
 
+  const handleConfirmStartStatus = async () => {
+    if (!booking) return;
+    try {
+      await updateStatus({ variables: { id: booking.id, status: 'ONGOING' } });
+      setStartStatusDialogOpen(false);
+      showToast('Trip started.', 'success');
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Failed to start trip.', 'error');
+    }
+  };
+
   const handleConfirmCompleteStatus = async () => {
     if (!booking) return;
     try {
@@ -275,6 +297,17 @@ export default function AdminBookingDetailsPage() {
       showToast('Trip completed successfully.', 'success');
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Failed to complete trip.', 'error');
+    }
+  };
+
+  const handleConfirmSecondaryStatus = async () => {
+    if (!booking || !secondaryStatus) return;
+    try {
+      await updateStatus({ variables: { id: booking.id, status: secondaryStatus } });
+      showToast(`Booking marked ${secondaryStatus.toLowerCase()}.`, 'success');
+      setSecondaryStatus(null);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Failed to update booking status.', 'error');
     }
   };
 
@@ -374,6 +407,18 @@ export default function AdminBookingDetailsPage() {
     { label: 'Paid payment record', ready: !isOnsiteRental || booking.payment?.status === 'PAID' },
   ];
   const onsiteMissing = onsiteReadiness.filter((item) => !item.ready).map((item) => item.label);
+  const drivers: Array<{ role: string; status: string }> = booking.drivers ?? [];
+  const confirmationMissing = isPayableRental ? [
+    ...(isOnsiteRental ? onsiteMissing.filter(item => item === 'Guest name' || item === 'Phone number') : []),
+    ...(booking.documents?.status === 'APPROVED' ? [] : ['Approved documents']),
+    ...(booking.payment?.status === 'PAID' ? [] : ['Paid payment']),
+    ...(drivers.some(driver => driver.role === 'PRIMARY' && driver.status === 'APPROVED') ? [] : ['Approved primary driver']),
+    ...(drivers.some(driver => driver.role === 'ADDITIONAL' && driver.status !== 'APPROVED') ? ['Approved additional drivers'] : []),
+  ] : [];
+  const nextStatus = booking.status === 'RESERVED' ? 'CONFIRMED' : booking.status === 'CONFIRMED' ? 'ONGOING' : booking.status === 'ONGOING' ? 'COMPLETED' : null;
+  const nextLabel = nextStatus === 'CONFIRMED' ? 'Confirm booking' : nextStatus === 'ONGOING' ? 'Start trip' : nextStatus === 'COMPLETED' ? 'Complete trip' : '';
+  const missingForNext = nextStatus === 'CONFIRMED' ? confirmationMissing : nextStatus === 'ONGOING' && isOnsiteRental ? onsiteMissing : [];
+  const branchName = (id?: string | null) => id ? branches.find(branch => branch.id === id)?.name ?? `Branch #${id.slice(0, 8)}` : 'Not assigned';
 
   return (
     <Box sx={{ py: 2 }}>
@@ -391,22 +436,20 @@ export default function AdminBookingDetailsPage() {
         </Box>
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
           <StatusBadge status={booking.status} />
-          <TextField
-            select
-            size="small"
-            label="Change status"
-            value={booking.status}
-            disabled={updatingStatus}
-            onChange={(event) => handleStatusChange(event.target.value)}
-            sx={{ minWidth: 190 }}
-          >
-            {['RESERVED', 'CONFIRMED', 'ONGOING', 'COMPLETED', 'CANCELLED', 'REJECTED', 'EXPIRED'].map((status) => (
-              <MenuItem key={status} value={status}>{status}</MenuItem>
-            ))}
-          </TextField>
         </Box>
       </Box>
-      <BookingDriversPanel bookingId={booking.id} />
+      <Card variant="outlined" sx={{ p: { xs: 2, sm: 2.5 }, mb: 3, borderRadius: 2, borderColor: 'primary.light' }}>
+        <Typography variant="overline" color="text.secondary" sx={{ fontWeight: 800 }}>{isCourtesy ? 'Courtesy booking' : isOnsiteRental ? 'Onsite rental' : 'Online booking'} · Current status: {booking.status}</Typography>
+        <Typography variant="h6" sx={{ fontWeight: 800, mb: 1 }}>{nextStatus ? `Next step: ${nextLabel}` : 'No further status action'}</Typography>
+        {missingForNext.length > 0 && <Alert severity="warning" sx={{ mb: 2 }}>Before {nextLabel.toLowerCase()}: {missingForNext.join(', ')}. Review the sections below, then return here.</Alert>}
+        <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
+          {nextStatus && <Button variant="contained" disabled={updatingStatus || missingForNext.length > 0} onClick={() => void handleStatusChange(nextStatus)}>{updatingStatus ? 'Updating…' : nextLabel}</Button>}
+          {['RESERVED', 'CONFIRMED', 'ONGOING'].includes(booking.status) && <Button variant="outlined" color="error" disabled={updatingStatus} onClick={() => void handleStatusChange('CANCELLED')}>Cancel booking</Button>}
+          {booking.status === 'RESERVED' && <Button variant="text" color="error" disabled={updatingStatus} onClick={() => setSecondaryStatus('REJECTED')}>Reject booking</Button>}
+          {booking.status === 'CONFIRMED' && <Button variant="text" disabled={updatingStatus} onClick={() => setSecondaryStatus('EXPIRED')}>Mark expired</Button>}
+        </Box>
+      </Card>
+      {isPayableRental && <BookingDriversPanel bookingId={booking.id} onChange={() => { void refetch(); }} />}
 
       <Grid container spacing={3}>
         <Grid item xs={12} md={8}>
@@ -424,6 +467,10 @@ export default function AdminBookingDetailsPage() {
                 <FieldRow label="Start date" value={startDate} />
                 <Divider />
                 <FieldRow label="End date" value={endDate} />
+                <Divider />
+                <FieldRow label="Pickup branch" value={branchName(booking.pickupBranchId)} />
+                <Divider />
+                <FieldRow label="Return branch" value={branchName(booking.returnBranchId)} />
                 <Divider />
                 <FieldRow label="Days" value={booking.numberOfDays} />
                 <Divider />
@@ -629,6 +676,11 @@ export default function AdminBookingDetailsPage() {
         </Grid>
       </Grid>
 
+      <Dialog open={!!secondaryStatus} onClose={updatingStatus ? undefined : () => setSecondaryStatus(null)} maxWidth="xs" fullWidth>
+        <DialogTitle sx={{ fontWeight: 800 }}>{secondaryStatus === 'REJECTED' ? 'Reject booking?' : 'Mark booking expired?'}</DialogTitle>
+        <DialogContent><DialogContentText>{secondaryStatus === 'REJECTED' ? 'This will reject the reservation. An existing payment may be released.' : 'This will close the confirmed reservation as expired.'}</DialogContentText></DialogContent>
+        <DialogActions sx={{ px: 3, pb: 2 }}><Button disabled={updatingStatus} onClick={() => setSecondaryStatus(null)}>Keep booking</Button><Button variant="contained" color="error" disabled={updatingStatus} onClick={() => void handleConfirmSecondaryStatus()}>{updatingStatus ? 'Updating…' : secondaryStatus === 'REJECTED' ? 'Reject booking' : 'Mark expired'}</Button></DialogActions>
+      </Dialog>
       <Dialog
         open={refundDialogOpen}
         onClose={refundingPayment ? undefined : () => setRefundDialogOpen(false)}
@@ -679,6 +731,16 @@ export default function AdminBookingDetailsPage() {
             {refundingPayment ? <CircularProgress size={20} color="inherit" /> : 'Confirm refund'}
           </Button>
         </DialogActions>
+      </Dialog>
+      <Dialog
+        open={startStatusDialogOpen}
+        onClose={updatingStatus ? undefined : () => setStartStatusDialogOpen(false)}
+        maxWidth="xs"
+        fullWidth
+      >
+        <DialogTitle sx={{ fontWeight: 800 }}>Start trip?</DialogTitle>
+        <DialogContent><DialogContentText>This will mark the vehicle as rented and begin the trip.</DialogContentText></DialogContent>
+        <DialogActions sx={{ px: 3, pb: 2 }}><Button disabled={updatingStatus} onClick={() => setStartStatusDialogOpen(false)}>Keep confirmed</Button><Button variant="contained" disabled={updatingStatus} onClick={() => void handleConfirmStartStatus()}>{updatingStatus ? 'Starting…' : 'Start trip'}</Button></DialogActions>
       </Dialog>
       <Dialog
         open={cancelStatusDialogOpen}

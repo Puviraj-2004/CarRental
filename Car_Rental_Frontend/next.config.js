@@ -7,6 +7,8 @@ const withPWA =
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  // Keep an explicit verification build separate from a running dev server.
+  ...(process.env.NEXT_BUILD_DIST_DIR ? { distDir: process.env.NEXT_BUILD_DIST_DIR } : {}),
   // Docker publishes the dev server on loopback, and browsers may resolve
   // localhost to 127.0.0.1 when opening the page. Allow that HMR origin.
   allowedDevOrigins: ['localhost', '127.0.0.1'],

@@ -243,10 +243,10 @@ export const DetailsView: React.FC<DetailsViewProps> = ({
               <Paper
                 variant="outlined"
                 sx={{
-                  borderRadius: 5,
+                  borderRadius: 2,
                   overflow: 'hidden',
                   bgcolor: 'background.paper',
-                  boxShadow: (theme) => `0 24px 70px ${alpha(theme.palette.common.black, 0.12)}`,
+                  boxShadow: 'none',
                 }}
               >
                 <Box
@@ -368,10 +368,10 @@ export const DetailsView: React.FC<DetailsViewProps> = ({
               <Paper
                 variant="outlined"
                 sx={{
-                  borderRadius: 5,
+                  borderRadius: 2,
                   p: { xs: 2.5, md: 3 },
                   bgcolor: 'background.paper',
-                  boxShadow: (theme) => `0 22px 70px ${alpha(theme.palette.common.black, 0.1)}`,
+                  boxShadow: 'none',
                 }}
               >
                 <Stack spacing={2.5}>
@@ -468,13 +468,9 @@ export const DetailsView: React.FC<DetailsViewProps> = ({
                       py: 1.45,
                       fontWeight: 950,
                       textTransform: 'none',
-                      borderRadius: 999,
+                      borderRadius: 2,
                       fontSize: '0.98rem',
-                      transition: 'transform 200ms ease, box-shadow 200ms ease',
-                      '&:hover': {
-                        transform: 'translateY(-3px) scale(1.01)',
-                        boxShadow: (theme) => `0 20px 48px ${alpha(theme.palette.primary.main, 0.3)}`,
-                      },
+                      boxShadow: 'none',
                     }}
                   >
                     {hasDates ? t('cars.details.bookNow') : t('cars.details.selectDatesToBook')}

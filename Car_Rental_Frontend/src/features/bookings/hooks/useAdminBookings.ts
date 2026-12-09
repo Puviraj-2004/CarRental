@@ -1,9 +1,25 @@
 'use client';
 
 import { useState, useCallback } from 'react';
-import { useQuery, useMutation, gql } from '@apollo/client';
+import { useQuery, gql } from '@apollo/client';
 import type { PageInfo } from '../hooks/useBookingRecords';
-import type { Booking } from '../hooks/useBooking';
+
+export interface AdminBookingRow {
+  id: string;
+  type: 'RENTAL' | 'COURTESY';
+  status: string;
+  startDate: string;
+  endDate: string;
+  pickupBranchId?: string | null;
+  returnBranchId?: string | null;
+  totalPrice: number;
+  guestName?: string | null;
+  guestPhone?: string | null;
+  user?: { id: string; email: string } | null;
+  car: { plateNumber: string; model: { name: string; brand: { name: string } } };
+  payment?: { status: string } | null;
+  documents?: { status: string } | null;
+}
 
 export const GET_ADMIN_BOOKINGS_QUERY = gql`
   query GetAdminBookings($pagination: PaginationInput, $filter: BookingFilterInput) {
@@ -12,6 +28,8 @@ export const GET_ADMIN_BOOKINGS_QUERY = gql`
         id
         startDate
         endDate
+        pickupBranchId
+        returnBranchId
         numberOfDays
         totalPrice
         status
@@ -48,22 +66,15 @@ export const GET_ADMIN_BOOKINGS_QUERY = gql`
         currentPage
       }
     }
-  }
-`;
-
-export const ADMIN_UPDATE_BOOKING_STATUS_MUTATION = gql`
-  mutation AdminUpdateBookingStatus($id: ID!, $status: BookingStatus!) {
-    adminUpdateBookingStatus(id: $id, status: $status) {
-      id
-      status
-    }
+    branches { id name }
   }
 `;
 
 export interface UseAdminBookingsReturn {
-  bookings:         Booking[];
+  bookings:         AdminBookingRow[];
   totalCount:       number;
   pageInfo?:        PageInfo;
+  branches:         Array<{ id: string; name: string }>;
   page:             number;
   setPage:          (page: number) => void;
   loading:          boolean;
@@ -73,8 +84,6 @@ export interface UseAdminBookingsReturn {
   setSearchQuery:   (query: string) => void;
   statusFilter:     string;
   setStatusFilter:  (status: string) => void;
-  executeUpdateStatus: (id: string, status: string) => Promise<any>;
-  loadingUpdate:    boolean;
 }
 
 export type AdminBookingLane = 'ONLINE' | 'ONSITE' | 'COURTESY';
@@ -84,7 +93,7 @@ export const useAdminBookings = (lane?: AdminBookingLane): UseAdminBookingsRetur
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('ALL');
 
-  const { data, loading, error, refetch } = useQuery(GET_ADMIN_BOOKINGS_QUERY, {
+  const { data, loading, error, refetch } = useQuery<{ bookings: { items: AdminBookingRow[]; pageInfo: PageInfo }; branches: Array<{ id: string; name: string }> }>(GET_ADMIN_BOOKINGS_QUERY, {
     variables: {
       pagination: {
         page,
@@ -98,17 +107,6 @@ export const useAdminBookings = (lane?: AdminBookingLane): UseAdminBookingsRetur
     },
     fetchPolicy: 'network-only',
   });
-
-  const [adminUpdateBookingStatus, { loading: loadingUpdate }] = useMutation(
-    ADMIN_UPDATE_BOOKING_STATUS_MUTATION,
-    { onCompleted: () => refetch() }
-  );
-
-  const executeUpdateStatus = async (id: string, status: string) => {
-    return await adminUpdateBookingStatus({
-      variables: { id, status },
-    });
-  };
 
   const handleSearchChange = useCallback((query: string) => {
     setSearchQuery(query);
@@ -124,6 +122,7 @@ export const useAdminBookings = (lane?: AdminBookingLane): UseAdminBookingsRetur
     bookings: data?.bookings?.items || [],
     totalCount: data?.bookings?.pageInfo?.totalCount || 0,
     pageInfo: data?.bookings?.pageInfo,
+    branches: data?.branches ?? [],
     page,
     setPage,
     loading,
@@ -133,7 +132,5 @@ export const useAdminBookings = (lane?: AdminBookingLane): UseAdminBookingsRetur
     setSearchQuery: handleSearchChange,
     statusFilter,
     setStatusFilter: handleStatusFilterChange,
-    executeUpdateStatus,
-    loadingUpdate,
   };
 };

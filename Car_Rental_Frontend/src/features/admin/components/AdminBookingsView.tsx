@@ -1,45 +1,32 @@
 'use client';
 
-import React from 'react';
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import Card from '@mui/material/Card';
+import Chip from '@mui/material/Chip';
 import CircularProgress from '@mui/material/CircularProgress';
-import Dialog from '@mui/material/Dialog';
-import DialogActions from '@mui/material/DialogActions';
-import DialogContent from '@mui/material/DialogContent';
-import DialogTitle from '@mui/material/DialogTitle';
-import Grid from '@mui/material/Grid';
-import IconButton from '@mui/material/IconButton';
 import MenuItem from '@mui/material/MenuItem';
 import Pagination from '@mui/material/Pagination';
-import Paper from '@mui/material/Paper';
+import Stack from '@mui/material/Stack';
 import Table from '@mui/material/Table';
 import TableBody from '@mui/material/TableBody';
 import TableCell from '@mui/material/TableCell';
 import TableHead from '@mui/material/TableHead';
 import TableRow from '@mui/material/TableRow';
 import TextField from '@mui/material/TextField';
-import Tooltip from '@mui/material/Tooltip';
 import Typography from '@mui/material/Typography';
 import Link from 'next/link';
-import AddIcon from '@mui/icons-material/Add';
-import CancelIcon from '@mui/icons-material/Cancel';
-import CheckCircleIcon from '@mui/icons-material/CheckCircle';
-import DoneAllIcon from '@mui/icons-material/DoneAll';
-import FactCheckIcon from '@mui/icons-material/FactCheck';
-import PlayArrowIcon from '@mui/icons-material/PlayArrow';
-import VisibilityIcon from '@mui/icons-material/Visibility';
+import type { AdminBookingRow } from '@/features/bookings/hooks/useAdminBookings';
 
 interface AdminBookingsViewProps {
   title: string;
   subtitle: string;
-  lane?: 'ONLINE' | 'ONSITE' | 'COURTESY';
   createHref?: string;
   createLabel?: string;
-  bookings: any[];
-  pageInfo?: any;
+  bookings: AdminBookingRow[];
+  pageInfo?: { totalCount: number; totalPages: number; currentPage: number };
+  branches: Array<{ id: string; name: string }>;
   page: number;
   onPageChange: (page: number) => void;
   loading: boolean;
@@ -48,311 +35,78 @@ interface AdminBookingsViewProps {
   onSearchChange: (query: string) => void;
   statusFilter: string;
   onStatusFilterChange: (status: string) => void;
-  onStatusChange: (id: string, status: string) => void;
 }
 
-const renderStatusChip = (status: string) => {
-  let bgcolor = '#f3f4f6';
-  let color = '#4b5563';
-
-  if (status === 'RESERVED') {
-    bgcolor = '#fffbeb';
-    color = '#d97706';
-  } else if (status === 'CONFIRMED') {
-    bgcolor = '#eff6ff';
-    color = '#2563eb';
-  } else if (status === 'ONGOING' || status === 'COMPLETED') {
-    bgcolor = '#ecfdf5';
-    color = '#059669';
-  } else if (status === 'EXPIRED' || status === 'CANCELLED' || status === 'REJECTED') {
-    bgcolor = '#fef2f2';
-    color = '#dc2626';
-  }
-
-  return (
-    <Box sx={{ display: 'inline-block', px: 1.5, py: 0.5, borderRadius: '8px', fontSize: 11, fontWeight: 800, bgcolor, color }}>
-      {status}
-    </Box>
-  );
+const formatDate = (value: string) => {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? '—' : date.toLocaleString(undefined, { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 };
 
-export const AdminBookingsView: React.FC<AdminBookingsViewProps> = ({
-  title,
-  subtitle,
-  createHref,
-  createLabel,
-  bookings,
-  pageInfo,
-  onPageChange,
-  loading,
-  error,
-  searchQuery,
-  onSearchChange,
-  statusFilter,
-  onStatusFilterChange,
-  onStatusChange,
-}) => {
-  const [startBookingId, setStartBookingId] = React.useState<string | null>(null);
-  const [cancelBookingId, setCancelBookingId] = React.useState<string | null>(null);
+const bookingType = (booking: AdminBookingRow) => booking.type === 'COURTESY' ? 'Courtesy booking' : booking.user?.id ? 'Online booking' : 'Onsite rental';
 
-  const handleConfirmStart = () => {
-    if (!startBookingId) return;
-    onStatusChange(startBookingId, 'ONGOING');
-    setStartBookingId(null);
-  };
+const statusColor = (status: string): 'default' | 'info' | 'success' | 'warning' | 'error' => {
+  if (status === 'CONFIRMED') return 'info';
+  if (status === 'ONGOING' || status === 'COMPLETED' || status === 'PAID' || status === 'APPROVED') return 'success';
+  if (status === 'RESERVED' || status === 'PENDING') return 'warning';
+  if (status === 'CANCELLED' || status === 'REJECTED' || status === 'EXPIRED' || status === 'FAILED') return 'error';
+  return 'default';
+};
 
-  const handleConfirmCancel = () => {
-    if (!cancelBookingId) return;
-    onStatusChange(cancelBookingId, 'CANCELLED');
-    setCancelBookingId(null);
-  };
+function BookingActions({ booking }: { booking: AdminBookingRow }) {
+  const reviewDocuments = booking.type === 'RENTAL' && booking.documents && booking.documents.status !== 'APPROVED' && !['CANCELLED', 'COMPLETED', 'REJECTED', 'EXPIRED'].includes(booking.status);
+  return <Stack direction="row" flexWrap="wrap" gap={1} justifyContent={{ xs: 'flex-start', md: 'flex-end' }}>
+    {reviewDocuments && <Button component={Link} href={`/admin/bookings/${booking.id}/documents`} size="small" variant="outlined">Review documents</Button>}
+    <Button component={Link} href={`/admin/bookings/${booking.id}`} size="small" variant="contained">Open booking</Button>
+  </Stack>;
+}
 
-  return (
-    <Box sx={{ py: 2 }}>
-      <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: { xs: 'flex-start', md: 'center' }, gap: 2, mb: 4, flexDirection: { xs: 'column', md: 'row' } }}>
-        <Box>
-          <Typography variant="h4" sx={{ fontWeight: 800, mb: 1 }}>
-            {title}
-          </Typography>
-          <Typography variant="body1" sx={{ color: 'text.secondary' }}>
-            {subtitle}
-          </Typography>
-        </Box>
-        {createHref && createLabel && (
-          <Tooltip title={createLabel}>
-            <IconButton component={Link} href={createHref} color="primary" sx={{ border: '1px solid', borderColor: 'divider' }}>
-              <AddIcon />
-            </IconButton>
-          </Tooltip>
-        )}
+export function AdminBookingsView({ title, subtitle, createHref, createLabel, bookings, pageInfo, branches, page, onPageChange, loading, error, searchQuery, onSearchChange, statusFilter, onStatusFilterChange }: AdminBookingsViewProps) {
+  const branchName = (id?: string | null) => id ? branches.find(branch => branch.id === id)?.name ?? `Branch #${id.slice(0, 8)}` : 'Not assigned';
+  return <Box sx={{ py: 2, minWidth: 0, containerType: 'inline-size' }}>
+    <Stack direction={{ xs: 'column', sm: 'row' }} alignItems={{ xs: 'stretch', sm: 'center' }} justifyContent="space-between" gap={2} sx={{ mb: 3 }}>
+      <Box><Typography variant="h4" sx={{ fontWeight: 800, mb: .5 }}>{title}</Typography><Typography color="text.secondary">{subtitle}</Typography></Box>
+      {createHref && createLabel && <Button component={Link} href={createHref} variant="contained" sx={{ flexShrink: 0 }}>{createLabel}</Button>}
+    </Stack>
+
+    <Card variant="outlined" sx={{ p: { xs: 2, sm: 2.5 }, mb: 2.5, borderRadius: 2 }}>
+      <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 2 }}>
+        <TextField label="Search bookings" placeholder="Plate, customer, phone, email, or booking ID" value={searchQuery} onChange={event => onSearchChange(event.target.value)} sx={{ flex: '2 1 300px', minWidth: 'min(100%, 220px)' }} />
+        <TextField select label="Booking status" value={statusFilter} onChange={event => onStatusFilterChange(event.target.value)} sx={{ flex: '1 1 180px', minWidth: 'min(100%, 180px)' }}>
+          <MenuItem value="ALL">All statuses</MenuItem>
+          {['RESERVED', 'CONFIRMED', 'ONGOING', 'COMPLETED', 'EXPIRED', 'CANCELLED', 'REJECTED'].map(status => <MenuItem key={status} value={status}>{status}</MenuItem>)}
+        </TextField>
       </Box>
+    </Card>
 
-      {error && <Alert severity="error" sx={{ mb: 4 }}>{error}</Alert>}
-
-      <Card variant="outlined" sx={{ p: 3, mb: 4, borderRadius: '8px' }}>
-        <Grid container spacing={2}>
-          <Grid item xs={12} sm={8}>
-            <TextField
-              fullWidth
-              variant="outlined"
-              placeholder="Search by plate, customer, phone, email, or booking ID"
-              value={searchQuery}
-              onChange={(event) => onSearchChange(event.target.value)}
-            />
-          </Grid>
-          <Grid item xs={12} sm={4}>
-            <TextField
-              select
-              fullWidth
-              value={statusFilter}
-              onChange={(event) => onStatusFilterChange(event.target.value)}
-              variant="outlined"
-            >
-              <MenuItem value="ALL">All Statuses</MenuItem>
-              <MenuItem value="RESERVED">RESERVED</MenuItem>
-              <MenuItem value="CONFIRMED">CONFIRMED</MenuItem>
-              <MenuItem value="ONGOING">ONGOING</MenuItem>
-              <MenuItem value="COMPLETED">COMPLETED</MenuItem>
-              <MenuItem value="EXPIRED">EXPIRED</MenuItem>
-              <MenuItem value="CANCELLED">CANCELLED</MenuItem>
-              <MenuItem value="REJECTED">REJECTED</MenuItem>
-            </TextField>
-          </Grid>
-        </Grid>
+    {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
+    {loading && !bookings.length ? <Box sx={{ display: 'flex', justifyContent: 'center', py: 8 }}><CircularProgress aria-label="Loading bookings" /></Box> : !error && !bookings.length ? <Alert severity="info">No bookings match these filters. Try another status or search term.</Alert> : <>
+      <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }} aria-live="polite">{pageInfo?.totalCount ?? bookings.length} matching bookings{loading ? ' · Updating…' : ''}</Typography>
+      <Card variant="outlined" sx={{ display: 'none', '@container (min-width: 1050px)': { display: 'block' }, borderRadius: 2, overflow: 'hidden' }}>
+        <Table>
+          <TableHead sx={{ bgcolor: 'grey.50' }}><TableRow>
+            <TableCell sx={{ fontWeight: 800 }}>Booking / vehicle</TableCell><TableCell sx={{ fontWeight: 800 }}>Customer</TableCell><TableCell sx={{ fontWeight: 800 }}>Pickup / return</TableCell><TableCell sx={{ fontWeight: 800 }}>Payment</TableCell><TableCell sx={{ fontWeight: 800 }}>Status</TableCell><TableCell sx={{ fontWeight: 800, textAlign: 'right' }}>Next step</TableCell>
+          </TableRow></TableHead>
+          <TableBody>{bookings.map(booking => <TableRow key={booking.id} hover>
+            <TableCell><Typography sx={{ fontWeight: 750 }}>{booking.car.model.brand.name} {booking.car.model.name}</Typography><Typography variant="body2" color="text.secondary">{booking.car.plateNumber} · {bookingType(booking)}</Typography><Typography variant="caption" color="text.secondary">#{booking.id.slice(0, 8)}</Typography></TableCell>
+            <TableCell><Typography sx={{ fontWeight: 650 }}>{booking.guestName || booking.user?.email || 'Customer'}</Typography><Typography variant="body2" color="text.secondary">{booking.guestPhone || booking.user?.email || 'No contact listed'}</Typography></TableCell>
+            <TableCell><Typography variant="body2">{formatDate(booking.startDate)}</Typography><Typography variant="caption" color="text.secondary">{branchName(booking.pickupBranchId)}</Typography><Typography variant="body2" sx={{ mt: .5 }}>{formatDate(booking.endDate)}</Typography><Typography variant="caption" color="text.secondary">{branchName(booking.returnBranchId)}</Typography></TableCell>
+            <TableCell>{booking.type === 'COURTESY' ? <Typography variant="body2">Not required</Typography> : <><Typography variant="body2" sx={{ fontWeight: 750 }}>{Number(booking.totalPrice).toFixed(2)} EUR</Typography><Typography variant="caption" color="text.secondary">{booking.payment?.status ?? 'No payment'}</Typography></>}</TableCell>
+            <TableCell><Chip size="small" color={statusColor(booking.status)} label={booking.status} sx={{ fontWeight: 750 }} /></TableCell>
+            <TableCell><BookingActions booking={booking} /></TableCell>
+          </TableRow>)}</TableBody>
+        </Table>
       </Card>
 
-      {loading && bookings.length === 0 ? (
-        <Box sx={{ display: 'flex', justifyContent: 'center', py: 8 }}>
-          <CircularProgress />
-        </Box>
-      ) : bookings.length === 0 ? (
-        <Alert severity="info" sx={{ borderRadius: '8px' }}>No bookings match these parameters.</Alert>
-      ) : (
-        <Box>
-          <Paper variant="outlined" sx={{ borderRadius: '8px', overflow: 'hidden' }}>
-            <Table>
-              <TableHead sx={{ bgcolor: 'grey.50' }}>
-                <TableRow>
-                  <TableCell sx={{ fontWeight: 700 }}>Vehicle</TableCell>
-                  <TableCell sx={{ fontWeight: 700 }}>Customer / Driver</TableCell>
-                  <TableCell sx={{ fontWeight: 700 }}>Dates</TableCell>
-                  <TableCell sx={{ fontWeight: 700 }}>Payment</TableCell>
-                  <TableCell sx={{ fontWeight: 700 }}>Status</TableCell>
-                  <TableCell sx={{ fontWeight: 700, textAlign: 'right' }}>Actions</TableCell>
-                </TableRow>
-              </TableHead>
-              <TableBody>
-                {bookings.map((booking) => {
-                  const isCourtesy = booking.type === 'COURTESY';
-                  const isOnsite = booking.type === 'RENTAL' && !booking.user?.id;
-                  const hasUploadedDocs = !!booking.documents;
-                  const isDocsApproved = booking.documents?.status === 'APPROVED';
-                  const isPaymentPaid = booking.payment?.status === 'PAID';
-                  const hasContact = !!(booking.guestName && booking.guestPhone);
-                  const isReadyToProgress = isCourtesy || (
-                    booking.type === 'RENTAL' &&
-                    (isOnsite ? hasContact && isDocsApproved && isPaymentPaid : isDocsApproved)
-                  );
-
-                  return (
-                    <TableRow key={booking.id} hover>
-                      <TableCell>
-                        <Typography variant="body2" sx={{ fontWeight: 800 }}>
-                          {booking.car.model.brand.name} {booking.car.model.name}
-                        </Typography>
-                        <Typography variant="caption" sx={{ color: 'text.secondary', fontFamily: 'monospace' }}>
-                          {booking.car.plateNumber}
-                        </Typography>
-                        <Typography variant="caption" sx={{ display: 'block', color: 'text.secondary', fontWeight: 700 }}>
-                          {isCourtesy ? 'Courtesy booking' : isOnsite ? 'Onsite rental' : 'Online booking'}
-                        </Typography>
-                      </TableCell>
-                      <TableCell>
-                        <Typography variant="body2" sx={{ fontWeight: 700 }}>
-                          {booking.guestName || booking.user?.email || 'Customer'}
-                        </Typography>
-                        <Typography variant="caption" sx={{ display: 'block', color: 'text.secondary' }}>
-                          {booking.guestPhone || booking.user?.email || 'No contact'}
-                        </Typography>
-                      </TableCell>
-                      <TableCell sx={{ fontSize: 13 }}>
-                        {new Date(booking.startDate).toLocaleDateString(undefined, { day: '2-digit', month: 'short' })} - {new Date(booking.endDate).toLocaleDateString(undefined, { day: '2-digit', month: 'short', year: 'numeric' })}
-                        <Typography variant="caption" sx={{ display: 'block', color: 'text.secondary', fontWeight: 700 }}>
-                          {booking.numberOfDays} Days
-                        </Typography>
-                      </TableCell>
-                      <TableCell sx={{ fontWeight: 800, color: isCourtesy ? 'text.secondary' : 'primary.main' }}>
-                        {isCourtesy ? 'No payment required' : `${Number(booking.totalPrice).toFixed(2)} EUR`}
-                        {!isCourtesy && (
-                          <Typography variant="caption" sx={{ display: 'block', color: 'text.secondary' }}>
-                            {booking.payment?.status || 'NO PAYMENT'}
-                          </Typography>
-                        )}
-                      </TableCell>
-                      <TableCell>{renderStatusChip(booking.status)}</TableCell>
-                      <TableCell sx={{ textAlign: 'right' }}>
-                        <Box sx={{ display: 'flex', gap: 1, justifyContent: 'flex-end', flexWrap: 'wrap' }}>
-                          <Tooltip title="View details">
-                            <IconButton component={Link} href={`/admin/bookings/${booking.id}`} size="small" color="primary">
-                              <VisibilityIcon fontSize="small" />
-                            </IconButton>
-                          </Tooltip>
-
-                          {hasUploadedDocs && !isCourtesy && (
-                            <Tooltip title={booking.status === 'CANCELLED' ? 'KYC review disabled for cancelled bookings' : 'Review KYC'}>
-                              <span>
-                                <IconButton
-                                  component={Link}
-                                  href={`/admin/bookings/${booking.id}/documents`}
-                                  size="small"
-                                  color="secondary"
-                                  disabled={booking.status === 'CANCELLED'}
-                                >
-                                  <FactCheckIcon fontSize="small" />
-                                </IconButton>
-                              </span>
-                            </Tooltip>
-                          )}
-
-                          {booking.status === 'RESERVED' && (
-                            <Tooltip title={isReadyToProgress ? 'Confirm booking' : 'Booking is not ready'}>
-                              <span>
-                                <IconButton
-                                  size="small"
-                                  color="success"
-                                  disabled={!isReadyToProgress}
-                                  onClick={() => onStatusChange(booking.id, 'CONFIRMED')}
-                                >
-                                  <CheckCircleIcon fontSize="small" />
-                                </IconButton>
-                              </span>
-                            </Tooltip>
-                          )}
-
-                          {booking.status === 'CONFIRMED' && (
-                            <Tooltip title={isReadyToProgress ? 'Start trip' : 'Booking is not ready'}>
-                              <span>
-                                <IconButton
-                                  size="small"
-                                  color="primary"
-                                  disabled={!isReadyToProgress}
-                                  onClick={() => setStartBookingId(booking.id)}
-                                >
-                                  <PlayArrowIcon fontSize="small" />
-                                </IconButton>
-                              </span>
-                            </Tooltip>
-                          )}
-
-                          {booking.status === 'ONGOING' && (
-                            <Tooltip title="Complete trip">
-                              <IconButton size="small" color="success" onClick={() => onStatusChange(booking.id, 'COMPLETED')}>
-                                <DoneAllIcon fontSize="small" />
-                              </IconButton>
-                            </Tooltip>
-                          )}
-
-                          {booking.status === 'RESERVED' && (
-                            <Tooltip title="Cancel booking">
-                              <IconButton size="small" color="error" onClick={() => setCancelBookingId(booking.id)}>
-                                <CancelIcon fontSize="small" />
-                              </IconButton>
-                            </Tooltip>
-                          )}
-                        </Box>
-                      </TableCell>
-                    </TableRow>
-                  );
-                })}
-              </TableBody>
-            </Table>
-          </Paper>
-
-          {pageInfo && pageInfo.totalPages > 1 && (
-            <Box sx={{ display: 'flex', justifyContent: 'center', mt: 4 }}>
-              <Pagination
-                count={pageInfo.totalPages}
-                page={pageInfo.currentPage}
-                onChange={(_, nextPage) => onPageChange(nextPage)}
-                color="primary"
-                size="large"
-              />
-            </Box>
-          )}
-        </Box>
-      )}
-      <Dialog open={!!startBookingId} onClose={() => setStartBookingId(null)} maxWidth="xs" fullWidth>
-        <DialogTitle sx={{ fontWeight: 800 }}>Start trip</DialogTitle>
-        <DialogContent>
-          <Typography variant="body2" color="text.secondary">
-            Do you want to start this trip?
-          </Typography>
-        </DialogContent>
-        <DialogActions sx={{ px: 3, pb: 2 }}>
-          <Button onClick={() => setStartBookingId(null)} sx={{ textTransform: 'none', fontWeight: 700 }}>
-            No
-          </Button>
-          <Button variant="contained" onClick={handleConfirmStart} sx={{ textTransform: 'none', fontWeight: 700 }}>
-            Yes, Start
-          </Button>
-        </DialogActions>
-      </Dialog>
-      <Dialog open={!!cancelBookingId} onClose={() => setCancelBookingId(null)} maxWidth="xs" fullWidth>
-        <DialogTitle sx={{ fontWeight: 800 }}>Cancel booking</DialogTitle>
-        <DialogContent>
-          <Typography variant="body2" color="text.secondary">
-            Do you want to cancel this booking? Any eligible refund will follow the configured refund policy.
-          </Typography>
-        </DialogContent>
-        <DialogActions sx={{ px: 3, pb: 2 }}>
-          <Button onClick={() => setCancelBookingId(null)} sx={{ textTransform: 'none', fontWeight: 700 }}>
-            No
-          </Button>
-          <Button variant="contained" color="error" onClick={handleConfirmCancel} sx={{ textTransform: 'none', fontWeight: 700 }}>
-            Yes, cancel
-          </Button>
-        </DialogActions>
-      </Dialog>
-    </Box>
-  );
-};
+      <Stack spacing={1.5} sx={{ display: 'flex', '@container (min-width: 1050px)': { display: 'none' } }}>
+        {bookings.map(booking => <Card key={booking.id} variant="outlined" sx={{ p: 2, borderRadius: 2 }}>
+          <Stack direction="row" justifyContent="space-between" alignItems="flex-start" gap={1} sx={{ mb: 1 }}><Box><Typography sx={{ fontWeight: 800 }}>{booking.car.model.brand.name} {booking.car.model.name}</Typography><Typography variant="body2" color="text.secondary">{booking.car.plateNumber} · {bookingType(booking)}</Typography></Box><Chip size="small" color={statusColor(booking.status)} label={booking.status} sx={{ fontWeight: 750 }} /></Stack>
+          <Typography variant="body2" sx={{ fontWeight: 650 }}>{booking.guestName || booking.user?.email || 'Customer'}</Typography>
+          <Typography variant="body2" color="text.secondary">Pickup {formatDate(booking.startDate)} · {branchName(booking.pickupBranchId)}</Typography><Typography variant="body2" color="text.secondary">Return {formatDate(booking.endDate)} · {branchName(booking.returnBranchId)}</Typography>
+          <Typography variant="body2" sx={{ mt: 1 }}>{booking.type === 'COURTESY' ? 'Payment not required' : `Payment: ${booking.payment?.status ?? 'Not recorded'}`}</Typography>
+          <Box sx={{ mt: 1.5 }}><BookingActions booking={booking} /></Box>
+        </Card>)}
+      </Stack>
+      {(pageInfo?.totalPages ?? 1) > 1 && <Box sx={{ display: 'flex', justifyContent: 'center', mt: 3 }}><Pagination count={pageInfo?.totalPages ?? 1} page={page} onChange={(_, next) => onPageChange(next)} color="primary" /></Box>}
+    </>}
+  </Box>;
+}

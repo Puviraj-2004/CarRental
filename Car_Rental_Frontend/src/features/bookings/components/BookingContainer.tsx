@@ -8,6 +8,8 @@ import Box from '@mui/material/Box';
 import CircularProgress from '@mui/material/CircularProgress';
 import Alert from '@mui/material/Alert';
 import Container from '@mui/material/Container';
+import Paper from '@mui/material/Paper';
+import Typography from '@mui/material/Typography';
 import { useLanguage } from '@/lib/LanguageContext';
 import { useToast } from '@/lib/ToastContext';
 import { getDateRangeDurationDays } from '@/lib/dateUtils';
@@ -45,9 +47,12 @@ export const BookingContainer: React.FC = () => {
   const [returnTime, setReturnTime] = useState('12:00');
   const [pickupBranchId, setPickupBranchId] = useState('');
   const [returnBranchId, setReturnBranchId] = useState('');
-  const { data: branchData } = useQuery(gql`query BookingBranchOptions { branches { id name address } }`);
+  const { data: branchData } = useQuery(gql`query BookingBranchOptions { branches { id name address active } }`);
   const activeBranches = branchData?.branches.filter((b: { active?: boolean }) => b.active !== false) ?? [];
-  const branchSelector = (carBranchId?: string) => <Container sx={{ pt: 3 }}><Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' }, gap: 2 }}>
+  const branchSelector = (carBranchId?: string) => <Container maxWidth="lg" sx={{ pt: { xs: 3, md: 5 } }}><Paper variant="outlined" sx={{ p: { xs: 2, sm: 3 }, borderRadius: 2 }}>
+    <Typography variant="h5" sx={{ mb: .5, fontWeight: 800 }}>Your trip</Typography>
+    <Typography color="text.secondary" sx={{ mb: 2.5 }}>Choose where and when you will pick up and return the vehicle. Your quote updates with these details.</Typography>
+    <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, minmax(0, 1fr))', md: 'repeat(4, minmax(0, 1fr))' }, gap: 2 }}>
     <TextField fullWidth select label="Pickup branch" SelectProps={{ native: true }} InputLabelProps={{ shrink: true }} value={pickupBranchId || carBranchId || ''} onChange={e => setPickupBranchId(e.target.value)}>
       <option value="">Vehicle branch</option>{activeBranches.filter((b: { id: string }) => !carBranchId || b.id === carBranchId).map((b: { id: string; name: string; address: string }) => <option key={b.id} value={b.id}>{b.name} — {b.address}</option>)}
     </TextField>
@@ -58,7 +63,7 @@ export const BookingContainer: React.FC = () => {
     <TextField fullWidth required type="time" label="Pickup time" InputLabelProps={{ shrink: true }} value={pickupTime} onChange={e => setPickupTime(e.target.value)} />
     <TextField fullWidth required type="date" label="Return date" InputLabelProps={{ shrink: true }} value={returnDate} onChange={e => setReturnDate(e.target.value)} />
     <TextField fullWidth required type="time" label="Return time" InputLabelProps={{ shrink: true }} value={returnTime} onChange={e => setReturnTime(e.target.value)} />
-  </Box></Container>;
+  </Box></Paper></Container>;
 
   // 1. Read parameters from URL query parameters
   const carId = searchParams.get('carId') || '';
@@ -160,7 +165,7 @@ export const BookingContainer: React.FC = () => {
     }
   };
 
-  const isPreparing = loadingCar || loadingQuote;
+  const isPreparing = loadingCar;
 
   if (isPreparing) {
     return (
@@ -168,6 +173,10 @@ export const BookingContainer: React.FC = () => {
         <CircularProgress />
       </Box>
     );
+  }
+
+  if (loadingQuote && !quoteData?.bookingQuote) {
+    return <>{branchSelector(carData?.car?.branchId)}<Box sx={{ display: 'flex', justifyContent: 'center', py: 8 }}><CircularProgress aria-label="Updating quote" /></Box></>;
   }
 
   if (errorCar || errorQuote || !car || !quote) {
@@ -194,7 +203,7 @@ export const BookingContainer: React.FC = () => {
       taxPercentage={taxPercentage}
       onSubmit={handleSubmit}
       error={error}
-      loading={loadingCreate}
+      loading={loadingCreate || loadingQuote}
     />
     </>
   );

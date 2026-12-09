@@ -3,13 +3,15 @@
 import React from 'react';
 import Box from '@mui/material/Box';
 import CircularProgress from '@mui/material/CircularProgress';
+import { ThemeProvider } from '@mui/material/styles';
 import { usePathname, useRouter } from 'next/navigation';
 import { useSession } from 'next-auth/react';
-import { Navbar } from '@/components/layout/Navbar/Navbar';
-import { Footer } from '@/components/layout/Footer/Footer';
+import { CustomerNavbar } from '@/components/layout/CustomerNavbar';
+import { CustomerFooter } from '@/components/layout/CustomerFooter';
 import { BottomNav } from '@/components/layout/BottomNav/BottomNav';
 import { useIsNativeApp } from '@/features/native/hooks/useIsNativeApp';
 import { isAdminRole } from '@/lib/permissions';
+import { customerTheme } from '@/lib/customerTheme';
 
 export const AppFrame: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const isNativeApp = useIsNativeApp();
@@ -53,23 +55,24 @@ export const AppFrame: React.FC<{ children: React.ReactNode }> = ({ children }) 
   }
 
   return (
-    <Box
+    <ThemeProvider theme={customerTheme}><Box
       sx={{
         display: 'flex',
         flexDirection: 'column',
         minHeight: '100dvh',
-        pb: { xs: 'calc(72px + env(safe-area-inset-bottom))', md: 0 },
+        bgcolor: 'background.default',
+        pb: { xs: 'calc(68px + env(safe-area-inset-bottom))', md: 0 },
       }}
     >
-      <Navbar />
+      <CustomerNavbar />
 
       <Box component="main" sx={{ flexGrow: 1, minWidth: 0 }}>
         {children}
       </Box>
 
-      <Footer />
+      <CustomerFooter />
 
       <BottomNav />
-    </Box>
+    </Box></ThemeProvider>
   );
 };

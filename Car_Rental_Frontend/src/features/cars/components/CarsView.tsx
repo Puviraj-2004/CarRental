@@ -328,7 +328,11 @@ export const CarsView: React.FC<CarsViewProps> = ({
         overflow: 'hidden',
       }}
     >
-      <Container maxWidth="lg" sx={{ pt: { xs: 2.5, md: 3.5 } }}>
+      <Container maxWidth="lg" sx={{ pt: { xs: 3, md: 6 } }}>
+        <Box sx={{ mb: { xs: 3, md: 4 } }}>
+          <Typography component="h1" variant="h2">{t('navbar.cars')}</Typography>
+          <Typography color="text.secondary" sx={{ mt: 1, maxWidth: 650 }}>{t('cars.catalog.availabilityHint')}</Typography>
+        </Box>
         <Paper
           variant="outlined"
           sx={{
@@ -369,12 +373,6 @@ export const CarsView: React.FC<CarsViewProps> = ({
           </Button>
         </Paper>
 
-        {!hasValidDates && !hasInvalidDates && (
-          <Alert severity="info" sx={{ mb: 2.5, borderRadius: 3 }}>
-            {t('cars.catalog.availabilityHint')}
-          </Alert>
-        )}
-
         {hasInvalidDates && (
           <Alert severity="warning" sx={{ mb: 2.5, borderRadius: 3 }}>
             {t('cars.catalog.invalidDateHint')}
@@ -393,12 +391,12 @@ export const CarsView: React.FC<CarsViewProps> = ({
             <Paper
               variant="outlined"
               sx={{
-                borderRadius: 4,
+                borderRadius: 2,
                 p: 2.5,
                 position: 'sticky',
                 top: 96,
                 bgcolor: 'background.paper',
-                boxShadow: (theme) => `0 18px 50px ${alpha(theme.palette.common.black, 0.08)}`,
+                boxShadow: 'none',
               }}
             >
               {filterContent}
@@ -494,15 +492,13 @@ export const CarsView: React.FC<CarsViewProps> = ({
                             height: '100%',
                             display: 'flex',
                             flexDirection: 'column',
-                            borderRadius: 4,
+                            borderRadius: 2,
                             overflow: 'hidden',
                             bgcolor: 'background.paper',
-                            transition: 'transform 220ms ease, box-shadow 220ms ease, border-color 220ms ease',
-                            willChange: 'transform',
+                            transition: 'border-color 180ms ease, box-shadow 180ms ease',
                             '&:hover': {
-                              transform: 'translateY(-8px) scale(1.015)',
                               borderColor: 'primary.main',
-                              boxShadow: (theme) => `0 24px 70px ${alpha(theme.palette.common.black, 0.14)}`,
+                              boxShadow: '0 10px 30px rgba(20,33,61,.08)',
                             },
                           }}
                         >

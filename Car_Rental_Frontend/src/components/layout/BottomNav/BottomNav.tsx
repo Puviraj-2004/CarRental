@@ -47,7 +47,7 @@ export const BottomNav: React.FC = () => {
         bottom: 0,
         left: 0,
         right: 0,
-        height: 'calc(72px + env(safe-area-inset-bottom))',
+        height: 'calc(68px + env(safe-area-inset-bottom))',
         bgcolor: 'background.paper',
         borderTop: 1,
         borderColor: 'divider',
@@ -55,12 +55,12 @@ export const BottomNav: React.FC = () => {
         justifyContent: 'space-around',
         alignItems: 'center',
         zIndex: 1100,
-        boxShadow: '0 -4px 24px rgba(18, 63, 112, 0.08)',
+        boxShadow: '0 -4px 20px rgba(20, 33, 61, 0.05)',
         pb: 'env(safe-area-inset-bottom)',
       }}
     >
       {navItems.map((item) => {
-        const isActive = pathname === item.path;
+        const isActive = pathname === item.path || (item.path === '/cars' && pathname.startsWith('/viewDetails/')) || (item.path === '/bookingRecords' && pathname.startsWith('/booking/'));
         return (
           <Box
             key={item.path}
@@ -82,7 +82,7 @@ export const BottomNav: React.FC = () => {
               },
             }}
           >
-            <Box sx={{ mb: 0.25, display: 'flex', px: 2.5, py: 0.5, borderRadius: 3, bgcolor: isActive ? 'primary.light' : 'transparent', '& svg': { fontSize: 24 } }}>
+            <Box sx={{ mb: 0.25, display: 'flex', px: 2.5, py: 0.5, borderRadius: 2, bgcolor: isActive ? 'primary.light' : 'transparent', '& svg': { fontSize: 22 } }}>
               {item.icon}
             </Box>
             <Typography variant="caption" sx={{ fontSize: '12px', fontWeight: isActive ? 700 : 500 }}>
