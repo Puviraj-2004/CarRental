@@ -70,7 +70,7 @@ export const AppFrame: React.FC<{ children: React.ReactNode }> = ({ children }) 
         {children}
       </Box>
 
-      <CustomerFooter />
+      {!isNativeApp && <CustomerFooter />}
 
       <BottomNav />
     </Box></ThemeProvider>

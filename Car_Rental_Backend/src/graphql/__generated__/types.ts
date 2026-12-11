@@ -1174,6 +1174,7 @@ export type QueryAdminReportsArgs = {
 
 export type QueryAvailableCarsArgs = {
   endDate: Scalars['String']['input'];
+  filter?: InputMaybe<CarFilterInput>;
   pagination?: InputMaybe<PaginationInput>;
   startDate: Scalars['String']['input'];
 };

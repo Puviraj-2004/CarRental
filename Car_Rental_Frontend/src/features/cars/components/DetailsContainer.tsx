@@ -1,68 +1,64 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
-import { useSearchParams, useRouter, usePathname } from 'next/navigation';
+import React from 'react';
+import { gql, useQuery } from '@apollo/client';
+import { useSearchParams } from 'next/navigation';
 import { useLanguage } from '@/lib/LanguageContext';
 import { getDateRangeDurationDays } from '@/lib/dateUtils';
-import { useCarDetails } from '../hooks/useCarDetails';
-import { DetailsView } from './DetailsView';
+import { GET_CAR_QUERY } from '../graphql/queries';
+import type { GetCarData } from '../hooks/useCarDetails';
+import { DetailsView, type DetailsBranch } from './DetailsView';
+
+const GET_DETAILS_BRANCHES_QUERY = gql`
+  query DetailsBranches {
+    branches {
+      id
+      name
+      address
+      phone
+      hours
+      timezone
+      active
+    }
+  }
+`;
 
 export const DetailsContainer: React.FC<{ id: string }> = ({ id }) => {
   const { t } = useLanguage();
   const searchParams = useSearchParams();
-  const router = useRouter();
-  const pathname = usePathname();
-  const now = new Date();
 
-  const [month, setMonth] = useState(now.getMonth() + 1);
-  const [year, setYear] = useState(now.getFullYear());
-
-  // Read date-only parameters from the URL
   const startDate = searchParams.get('startDate') || '';
   const endDate = searchParams.get('endDate') || '';
+  const returnBranchId = searchParams.get('returnBranchId') || '';
 
   const hasDates = !!(startDate && endDate);
 
-  const { car, loadingCar, calendar, loadingCalendar, refetchCalendar } = useCarDetails(
-    id,
-    month,
-    year
+  const { data: carData, loading: loadingCar } = useQuery<GetCarData, { id: string }>(
+    GET_CAR_QUERY,
+    { variables: { id } }
   );
 
+  const { data: branchData } = useQuery<{ branches: DetailsBranch[] }>(
+    GET_DETAILS_BRANCHES_QUERY,
+    { fetchPolicy: 'cache-first' }
+  );
+
+  const car = carData?.car || null;
+  const branch = (branchData?.branches ?? []).find((b) => b.id === (car as any)?.branchId) || null;
   const bookingDuration = hasDates ? getDateRangeDurationDays(startDate, endDate) : 0;
-  const totalPrice = car && hasDates ? Number(car.basePrice) * bookingDuration : null;
-
-  const handleMonthChange = async (nextMonth: number, nextYear: number) => {
-    setMonth(nextMonth);
-    setYear(nextYear);
-    await refetchCalendar({ month: nextMonth, year: nextYear });
-  };
-
-  // Writes dates chosen inside the view directly to the URL query string [1]
-  const handleApplyDates = (start: string, end: string) => {
-    const current = new URLSearchParams(Array.from(searchParams.entries()));
-    if (start) current.set('startDate', start); else current.delete('startDate');
-    if (end) current.set('endDate', end); else current.delete('endDate');
-    
-    const query = current.toString() ? `?${current.toString()}` : '';
-    router.replace(`${pathname}${query}`);
-  };
+  const totalPrice = car && hasDates && bookingDuration > 0 ? Number(car.basePrice) * bookingDuration : null;
 
   return (
     <DetailsView
       t={t}
       car={car}
       loadingCar={loadingCar}
-      calendar={calendar}
-      loadingCalendar={loadingCalendar}
-      currentMonth={month}
-      currentYear={year}
-      onMonthChange={handleMonthChange}
+      branch={branch}
       startDate={startDate}
       endDate={endDate}
+      returnBranchId={returnBranchId}
       bookingDuration={bookingDuration}
       totalPrice={totalPrice}
-      onApplyDates={handleApplyDates} // <-- Added callback for dynamic changes [1]
     />
   );
 };

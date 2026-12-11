@@ -26,7 +26,8 @@ import Stack from '@mui/material/Stack';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import Link from 'next/link';
-import { EmptyState } from '@/components/ui';
+import { EmptyState, PageShell } from '@/components/ui';
+import { formatBranchDateTime } from '@/lib/dateUtils';
 import { formatMoney } from '@/lib/moneyUtils';
 import type { Booking } from '../hooks/useBooking';
 import { PageInfo } from '../hooks/useBookingRecords';
@@ -46,14 +47,9 @@ interface BookingRecordsViewProps {
 }
 
 const formatTripDate = (value: string, options?: Intl.DateTimeFormatOptions) =>
-  new Date(value).toLocaleDateString(
-    undefined,
-    options ?? {
-      day: '2-digit',
-      month: 'short',
-      year: 'numeric',
-    }
-  );
+  options
+    ? new Date(value).toLocaleDateString(undefined, { timeZone: 'Europe/Paris', ...options })
+    : formatBranchDateTime(value);
 
 export const BookingRecordsView: React.FC<BookingRecordsViewProps> = ({
   t,
@@ -163,6 +159,30 @@ export const BookingRecordsView: React.FC<BookingRecordsViewProps> = ({
     }
 
     return <Chip label={label} color={color} size="small" />;
+  };
+
+  const getNextStepHint = (booking: Booking): string => {
+    if (booking.status === 'CANCELLED' || booking.status === 'REJECTED') {
+      return booking.payment?.status === 'REFUNDED' || booking.payment?.status === 'PARTIALLY_REFUNDED'
+        ? 'Booking cancelled — refund processed to your original payment method.'
+        : 'Booking cancelled.';
+    }
+    if (booking.status === 'EXPIRED') return 'Reservation expired before payment was completed.';
+    if (booking.status === 'COMPLETED') return 'Trip completed. Thank you for riding with us.';
+    if (booking.status === 'ONGOING') return 'Vehicle is currently checked out.';
+    if (booking.status === 'CONFIRMED') {
+      return booking.documents?.status === 'APPROVED'
+        ? 'Confirmed & documents approved — ready for pickup at your branch.'
+        : 'Confirmed — awaiting staff document review before pickup.';
+    }
+    if (!booking.documents) return 'Next: upload driving licence and identity documents.';
+    if (booking.documents.status === 'REJECTED') return 'Next: re-upload rejected verification documents.';
+    if (booking.payment?.status !== 'PAID') {
+      return booking.documents.status === 'APPROVED'
+        ? 'Documents approved — complete payment to confirm your booking.'
+        : 'Documents uploaded (awaiting staff review) — you can complete payment now.';
+    }
+    return 'Awaiting final confirmation.';
   };
 
   const renderActionButtons = (booking: Booking) => {
@@ -287,9 +307,8 @@ export const BookingRecordsView: React.FC<BookingRecordsViewProps> = ({
   };
 
   return (
-    <Box sx={{ bgcolor: 'background.default', minHeight: '100%' }}>
-      <Container maxWidth="lg" sx={{ py: { xs: 3, md: 6 } }}>
-        <Stack spacing={3}>
+    <PageShell maxWidth="lg">
+      <Stack spacing={3}>
           <Box>
             <Typography variant="h2" component="h1">
               {t('booking.records.title')}
@@ -346,13 +365,16 @@ export const BookingRecordsView: React.FC<BookingRecordsViewProps> = ({
                             <Typography variant="h5" noWrap>
                               {carName}
                             </Typography>
-                            <Stack direction="row" spacing={1} alignItems="center" color="text.secondary">
+                            <Typography variant="body2" color="text.secondary">
+                              {getNextStepHint(booking)}
+                            </Typography>
+                            <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" useFlexGap color="text.secondary">
                               <CalendarMonthRoundedIcon sx={{ fontSize: 18 }} />
                               <Typography variant="body2">
-                                {formatTripDate(booking.startDate, { day: '2-digit', month: 'short' })} - {formatTripDate(booking.endDate)}
+                                {formatBranchDateTime(booking.startDate)} - {formatBranchDateTime(booking.endDate)}
                               </Typography>
                               <Typography variant="body2" sx={{ fontWeight: 750 }}>
-                                {booking.numberOfDays} {t('payment.common.days')}
+                                ({booking.numberOfDays} {t('payment.common.days')})
                               </Typography>
                             </Stack>
                           </Stack>
@@ -500,7 +522,6 @@ export const BookingRecordsView: React.FC<BookingRecordsViewProps> = ({
             </Button>
           </DialogActions>
         </Dialog>
-      </Container>
-    </Box>
+      </PageShell>
   );
 };

@@ -12,6 +12,7 @@
     "strictNullChecks": false,
     "forceConsistentCasingInFileNames": true,
     "noEmit": true,
+    "allowImportingTsExtensions": true,
     "esModuleInterop": true,
     "module": "esnext",
     "moduleResolution": "bundler",
@@ -39,7 +40,9 @@
     "**/*.tsx",
     ".next/types/**/*.ts",
     ".next/dev/types/**/*.ts",
-    "src/middleware.ts"
+    "src/middleware.ts",
+    "tmp/final-verify-build/types/**/*.ts",
+    "tmp/final-verify-build/dev/types/**/*.ts"
   ],
   "exclude": [
     "node_modules",

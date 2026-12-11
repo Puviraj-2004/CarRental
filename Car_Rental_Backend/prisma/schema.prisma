@@ -399,6 +399,7 @@ model Branch {
   address   String
   phone     String
   hours     String
+  timezone  String @default("Europe/Paris")
   active    Boolean @default(true)
   cars      Car[]
   staff     User[] @relation("StaffBranch")

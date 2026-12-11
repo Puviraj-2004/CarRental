@@ -1,3 +1,4 @@
+import type { FleetFilter } from './car.repository';
 import { CarStatus } from '@prisma/client';
 import { prisma } from '../../config/database';
 
@@ -124,17 +125,7 @@ export class CarService {
 
   getCars(
     pagination?: { page?: number; pageSize?: number },
-    filter?: {
-      status?:     CarStatus;
-      statusNot?:  CarStatus;
-      brandId?:    string;
-      modelId?:    string;
-      fuelTypeId?: string;
-      branchId?:   string;
-      minPrice?:   number;
-      maxPrice?:   number;
-      search?:     string;
-    },
+    filter?: FleetFilter,
   ) {
     return carRepository.findPaginated(normalizePagination(pagination), filter);
   }
@@ -146,6 +137,7 @@ export class CarService {
     endDate:     string,
     pagination?: { page?: number; pageSize?: number },
     branchId?: string,
+    filter?: FleetFilter,
   ) {
     const start = new Date(startDate);
     const end   = new Date(endDate);
@@ -155,7 +147,7 @@ export class CarService {
     if (start >= end) {
       throw new AppError('startDate must be before endDate.', ErrorCode.BAD_USER_INPUT);
     }
-    return carRepository.findAvailable(start, end, normalizePagination(pagination), branchId);
+    return carRepository.findAvailable(start, end, normalizePagination(pagination), branchId, filter);
   }
 
   getCarsByStatus(

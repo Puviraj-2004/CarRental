@@ -8,13 +8,18 @@ import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import CircularProgress from '@mui/material/CircularProgress';
-import Container from '@mui/material/Container';
 import Divider from '@mui/material/Divider';
 import Paper from '@mui/material/Paper';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
 import Link from 'next/link';
-import { formatMoney } from '@/lib/moneyUtils';
+import {
+  BookingStepBar,
+  BookingVehicleCard,
+  PageShell,
+  PriceBreakdown,
+  SummaryRow,
+} from '@/components/ui';
 
 interface PaymentViewProps {
   t: (path: string) => string;
@@ -28,17 +33,6 @@ interface PaymentViewProps {
   error: string | null;
   loading: boolean;
 }
-
-const MoneyRow = ({ label, value, strong = false }: { label: string; value: string; strong?: boolean }) => (
-  <Stack direction="row" justifyContent="space-between" alignItems="center" spacing={2}>
-    <Typography variant="body2" sx={{ color: strong ? 'text.primary' : 'text.secondary', fontWeight: strong ? 750 : 600 }}>
-      {label}
-    </Typography>
-    <Typography variant="body2" sx={{ fontWeight: strong ? 800 : 650 }}>
-      {value}
-    </Typography>
-  </Stack>
-);
 
 export const PaymentView: React.FC<PaymentViewProps> = ({
   t,
@@ -56,8 +50,7 @@ export const PaymentView: React.FC<PaymentViewProps> = ({
   const formattedTaxPercentage = Number.isInteger(taxPercentage) ? String(taxPercentage) : taxPercentage.toFixed(2);
 
   return (
-    <Box sx={{ bgcolor: 'background.default', minHeight: '100%' }}>
-    <Container maxWidth="lg" sx={{ py: { xs: 3, md: 6 } }}>
+    <PageShell maxWidth="lg">
       <Stack spacing={3}>
         <Box>
           <Typography variant="h2" component="h1">
@@ -68,24 +61,7 @@ export const PaymentView: React.FC<PaymentViewProps> = ({
           </Typography>
         </Box>
 
-        <Paper variant="outlined" sx={{ p: { xs: 2, sm: 3 }, borderRadius: 2 }}>
-          <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1} divider={<Divider flexItem orientation="vertical" />}>
-            {[
-              `${t('payment.checkout.steps.reserve')} (${t('payment.checkout.steps.done')})`,
-              `${t('payment.checkout.steps.documents')} (${t('payment.checkout.steps.done')})`,
-              `${t('payment.checkout.steps.payment')} (${t('payment.checkout.steps.active')})`,
-            ].map((label, index) => (
-              <Box key={label} sx={{ flex: 1, minWidth: 0 }}>
-                <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 750 }}>
-                  {index + 1}
-                </Typography>
-                <Typography variant="body2" sx={{ fontWeight: index === 2 ? 800 : 650, color: index === 2 ? 'primary.main' : 'text.primary' }}>
-                  {label}
-                </Typography>
-              </Box>
-            ))}
-          </Stack>
-        </Paper>
+        <BookingStepBar activeStep={3} />
 
         {error && <Alert severity="error">{error}</Alert>}
 
@@ -95,44 +71,27 @@ export const PaymentView: React.FC<PaymentViewProps> = ({
               {t('payment.checkout.summary')}
             </Typography>
 
-            <Stack direction="row" spacing={2} sx={{ mb: 3 }}>
-              <Box
-                sx={{
-                  width: 96,
-                  height: 64,
-                  borderRadius: 1,
-                  overflow: 'hidden',
-                  border: '1px solid',
-                  borderColor: 'divider',
-                  bgcolor: 'grey.100',
-                  flexShrink: 0,
-                }}
-              >
-                {booking.car.primaryImageUrl && (
-                  <img src={booking.car.primaryImageUrl} alt={carName} style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
-                )}
-              </Box>
-              <Box sx={{ minWidth: 0 }}>
-                <Typography variant="subtitle1" sx={{ fontWeight: 800 }} noWrap>
-                  {carName}
-                </Typography>
-                <Typography variant="body2" sx={{ color: 'text.secondary' }}>
-                  {t('payment.common.plate')}: {booking.car.plateNumber}
-                </Typography>
-                <Typography variant="body2" sx={{ color: 'text.secondary' }}>
-                  {t('payment.common.bookingReference')}: {reference}
-                </Typography>
-              </Box>
-            </Stack>
+            <Box sx={{ mb: 3 }}>
+              <BookingVehicleCard
+                imageUrl={booking.car.primaryImageUrl}
+                title={carName}
+                subtitle={`${t('payment.common.plate')}: ${booking.car.plateNumber}`}
+                secondaryMeta={`${t('payment.common.bookingReference')}: ${reference}`}
+              />
+            </Box>
 
             <Divider sx={{ my: 2 }} />
 
             <Stack spacing={1.5}>
-              <MoneyRow label={t('payment.common.tripDuration')} value={`${booking.numberOfDays} ${t('payment.common.days')}`} />
-              <MoneyRow label={t('payment.common.subtotal')} value={formatMoney(subtotal)} />
-              <MoneyRow label={`${t('payment.common.tax')} (${formattedTaxPercentage}%)`} value={formatMoney(taxAmount)} />
-              <Divider />
-              <MoneyRow label={t('payment.common.total')} value={formatMoney(totalAmount)} strong />
+              <SummaryRow label={t('payment.common.tripDuration')} value={`${booking.numberOfDays} ${t('payment.common.days')}`} />
+              <PriceBreakdown
+                subtotalLabel={t('payment.common.subtotal')}
+                subtotal={subtotal}
+                taxLabel={`${t('payment.common.tax')} (${formattedTaxPercentage}%)`}
+                taxAmount={taxAmount}
+                totalLabel={t('payment.common.total')}
+                totalAmount={totalAmount}
+              />
             </Stack>
           </Paper>
 
@@ -179,7 +138,6 @@ export const PaymentView: React.FC<PaymentViewProps> = ({
           </Paper>
         </Box>
       </Stack>
-    </Container>
-    </Box>
+    </PageShell>
   );
 };

@@ -33,11 +33,14 @@ export const LanguageProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   };
 
   const t = (path: string): string => {
+    const companyName = process.env.NEXT_PUBLIC_COMPANY_NAME || 'CarRental';
+    const companyEmail = process.env.NEXT_PUBLIC_COMPANY_EMAIL || 'support@carrental.com';
+
     if (path === 'common.appName') {
-      return process.env.NEXT_PUBLIC_COMPANY_NAME || 'CarRental';
+      return companyName;
     }
     if (path === 'common.companyEmail') {
-      return process.env.NEXT_PUBLIC_COMPANY_EMAIL || 'support@carrental.com';
+      return companyEmail;
     }
 
     const keys = path.split('.');
@@ -51,7 +54,9 @@ export const LanguageProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       }
     }
 
-    return typeof current === 'string' ? current : path;
+    return typeof current === 'string'
+      ? current.replace(/\{\{appName\}\}|Blue Drive/g, companyName)
+      : path;
   };
 
   return (

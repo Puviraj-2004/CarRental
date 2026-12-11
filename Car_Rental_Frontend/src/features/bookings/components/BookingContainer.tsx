@@ -12,7 +12,13 @@ import Paper from '@mui/material/Paper';
 import Typography from '@mui/material/Typography';
 import { useLanguage } from '@/lib/LanguageContext';
 import { useToast } from '@/lib/ToastContext';
-import { getDateRangeDurationDays } from '@/lib/dateUtils';
+import {
+  branchLocalToUtcIso,
+  DEFAULT_BOOKING_TIME,
+  FRANCE_TIMEZONE,
+  getExactDurationDays,
+  normalizeTimeInput,
+} from '@/lib/dateUtils';
 import { useBooking } from '../hooks/useBooking';
 import { BookingView } from './BookingView';
 import { GET_CAR_QUERY } from '@/features/cars/graphql/queries';
@@ -41,36 +47,45 @@ export const BookingContainer: React.FC = () => {
   const [guestPhone, setGuestPhone] = useState('');
   const initialStartDate = searchParams.get('startDate') || '';
   const initialEndDate = searchParams.get('endDate') || '';
+  const initialStartTime = normalizeTimeInput(searchParams.get('startTime'), DEFAULT_BOOKING_TIME);
+  const initialEndTime = normalizeTimeInput(searchParams.get('endTime'), DEFAULT_BOOKING_TIME);
   const [pickupDate, setPickupDate] = useState(initialStartDate);
   const [returnDate, setReturnDate] = useState(initialEndDate);
-  const [pickupTime, setPickupTime] = useState('12:00');
-  const [returnTime, setReturnTime] = useState('12:00');
+  const [pickupTime, setPickupTime] = useState(initialStartTime);
+  const [returnTime, setReturnTime] = useState(initialEndTime);
   const [pickupBranchId, setPickupBranchId] = useState('');
-  const [returnBranchId, setReturnBranchId] = useState('');
-  const { data: branchData } = useQuery(gql`query BookingBranchOptions { branches { id name address active } }`);
+  const [returnBranchId, setReturnBranchId] = useState(searchParams.get('returnBranchId') || '');
+  const { data: branchData } = useQuery(gql`query BookingBranchOptions { branches { id name address timezone active } }`);
   const activeBranches = branchData?.branches.filter((b: { active?: boolean }) => b.active !== false) ?? [];
-  const branchSelector = (carBranchId?: string) => <Container maxWidth="lg" sx={{ pt: { xs: 3, md: 5 } }}><Paper variant="outlined" sx={{ p: { xs: 2, sm: 3 }, borderRadius: 2 }}>
-    <Typography variant="h5" sx={{ mb: .5, fontWeight: 800 }}>Your trip</Typography>
-    <Typography color="text.secondary" sx={{ mb: 2.5 }}>Choose where and when you will pick up and return the vehicle. Your quote updates with these details.</Typography>
-    <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, minmax(0, 1fr))', md: 'repeat(4, minmax(0, 1fr))' }, gap: 2 }}>
-    <TextField fullWidth select label="Pickup branch" SelectProps={{ native: true }} InputLabelProps={{ shrink: true }} value={pickupBranchId || carBranchId || ''} onChange={e => setPickupBranchId(e.target.value)}>
-      <option value="">Vehicle branch</option>{activeBranches.filter((b: { id: string }) => !carBranchId || b.id === carBranchId).map((b: { id: string; name: string; address: string }) => <option key={b.id} value={b.id}>{b.name} — {b.address}</option>)}
-    </TextField>
-    <TextField fullWidth select label="Return branch" SelectProps={{ native: true }} InputLabelProps={{ shrink: true }} value={returnBranchId} onChange={e => setReturnBranchId(e.target.value)}>
-      <option value="">Same as pickup branch</option>{activeBranches.map((b: { id: string; name: string; address: string }) => <option key={b.id} value={b.id}>{b.name} — {b.address}</option>)}
-    </TextField>
-    <TextField fullWidth required type="date" label="Pickup date" InputLabelProps={{ shrink: true }} value={pickupDate} onChange={e => setPickupDate(e.target.value)} />
-    <TextField fullWidth required type="time" label="Pickup time" InputLabelProps={{ shrink: true }} value={pickupTime} onChange={e => setPickupTime(e.target.value)} />
-    <TextField fullWidth required type="date" label="Return date" InputLabelProps={{ shrink: true }} value={returnDate} onChange={e => setReturnDate(e.target.value)} />
-    <TextField fullWidth required type="time" label="Return time" InputLabelProps={{ shrink: true }} value={returnTime} onChange={e => setReturnTime(e.target.value)} />
-  </Box></Paper></Container>;
+  const selectedPickupBranch = activeBranches.find((b: { id: string }) => b.id === (pickupBranchId || ''));
+  const branchTimezone = selectedPickupBranch?.timezone || FRANCE_TIMEZONE;
+  const branchSelector = (carBranchId?: string) => (
+    <Paper variant="outlined" sx={{ p: { xs: 2.5, sm: 3 }, borderRadius: 2 }}>
+      <Typography variant="h5" sx={{ mb: 0.5, fontWeight: 800 }}>{t('flow.yourTrip')}</Typography>
+      <Typography variant="body2" color="text.secondary" sx={{ mb: 2.5 }}>
+        {branchTimezone}
+      </Typography>
+      <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, minmax(0, 1fr))' }, gap: 2 }}>
+        <TextField fullWidth select label={t('flow.pickupBranch')} SelectProps={{ native: true }} InputLabelProps={{ shrink: true }} value={pickupBranchId || carBranchId || ''} onChange={e => setPickupBranchId(e.target.value)}>
+          <option value="">{t('flow.pickupBranch')}</option>{activeBranches.filter((b: { id: string }) => !carBranchId || b.id === carBranchId).map((b: { id: string; name: string; address: string }) => <option key={b.id} value={b.id}>{b.name} — {b.address}</option>)}
+        </TextField>
+        <TextField fullWidth select label={t('flow.returnBranch')} SelectProps={{ native: true }} InputLabelProps={{ shrink: true }} value={returnBranchId} onChange={e => setReturnBranchId(e.target.value)}>
+          <option value="">{t('flow.sameAsPickupBranch')}</option>{activeBranches.map((b: { id: string; name: string; address: string }) => <option key={b.id} value={b.id}>{b.name} — {b.address}</option>)}
+        </TextField>
+        <TextField fullWidth required type="date" label={t('flow.pickupDate')} InputLabelProps={{ shrink: true }} value={pickupDate} onChange={e => setPickupDate(e.target.value)} />
+        <TextField fullWidth required type="time" label={t('flow.pickupTime')} InputLabelProps={{ shrink: true }} value={pickupTime} onChange={e => setPickupTime(e.target.value)} />
+        <TextField fullWidth required type="date" label={t('flow.returnDate')} InputLabelProps={{ shrink: true }} value={returnDate} onChange={e => setReturnDate(e.target.value)} />
+        <TextField fullWidth required type="time" label={t('flow.returnTime')} InputLabelProps={{ shrink: true }} value={returnTime} onChange={e => setReturnTime(e.target.value)} />
+      </Box>
+    </Paper>
+  );
 
   // 1. Read parameters from URL query parameters
   const carId = searchParams.get('carId') || '';
   const hasDates = !!(pickupDate && returnDate && pickupTime && returnTime);
-  const isoStart = hasDates ? `${pickupDate}T${pickupTime}:00.000Z` : '';
-  const isoEnd = hasDates ? `${returnDate}T${returnTime}:00.000Z` : '';
-  const isRangeValid = hasDates && new Date(isoEnd).getTime() > new Date(isoStart).getTime();
+  const isoStart = hasDates ? branchLocalToUtcIso(pickupDate, pickupTime, branchTimezone) : '';
+  const isoEnd = hasDates ? branchLocalToUtcIso(returnDate, returnTime, branchTimezone) : '';
+  const isRangeValid = Boolean(isoStart && isoEnd && new Date(isoEnd).getTime() > new Date(isoStart).getTime());
 
   // 2. Fetch selected car details
   const { data: carData, loading: loadingCar, error: errorCar } = useQuery(
@@ -91,6 +106,7 @@ export const BookingContainer: React.FC = () => {
     data: quoteData,
     loading: loadingQuote,
     error: errorQuote,
+    refetch: refetchQuote,
   } = useQuery<BookingQuoteData>(
     GET_BOOKING_QUOTE_QUERY,
     {
@@ -108,15 +124,15 @@ export const BookingContainer: React.FC = () => {
   );
 
   useEffect(() => {
-    if (!carId || !hasDates) {
-      showToast(t('booking.checkout.missingParams'), 'error');
-      router.push('/cars');
+    if (!carId || !initialStartDate || !initialEndDate) {
+      showToast('Please select a branch and rental dates before booking.', 'error');
+      router.replace('/cars');
     }
-  }, [carId, hasDates, router, showToast]);
+  }, [carId, initialStartDate, initialEndDate, router, showToast]);
 
   const car = carData?.car;
   const quote = quoteData?.bookingQuote;
-  const bookingDuration = quote?.numberOfDays ?? (hasDates ? getDateRangeDurationDays(pickupDate, returnDate) : 0);
+  const bookingDuration = quote?.numberOfDays ?? (isRangeValid ? getExactDurationDays(isoStart, isoEnd) : 0);
   const subtotal = quote?.subtotal ?? 0;
   const taxAmount = quote?.taxAmount ?? 0;
   const estimatedTotal = quote?.totalPrice ?? 0;
@@ -175,27 +191,67 @@ export const BookingContainer: React.FC = () => {
     );
   }
 
-  if (loadingQuote && !quoteData?.bookingQuote) {
-    return <>{branchSelector(carData?.car?.branchId)}<Box sx={{ display: 'flex', justifyContent: 'center', py: 8 }}><CircularProgress aria-label="Updating quote" /></Box></>;
-  }
-
-  if (errorCar || errorQuote || !car || !quote) {
+  if (errorCar || !car) {
     return (
       <Container maxWidth="lg" sx={{ py: 6 }}>
-        {branchSelector(car?.branchId)}
-        <Alert severity="error">{errorQuote?.message || t('booking.checkout.quoteError')}</Alert>
+        {branchSelector()}
+        <Alert severity="error">{t('booking.checkout.quoteError')}</Alert>
       </Container>
     );
   }
 
+  const pickupBranch = activeBranches.find((b: { id: string; name: string }) => b.id === effectivePickupBranchId);
+  const returnBranch = activeBranches.find((b: { id: string; name: string }) => b.id === (returnBranchId || effectivePickupBranchId));
+  const inlineQuoteError = !isRangeValid
+    ? 'Return date and time must be after pickup date and time.'
+    : errorQuote
+      ? errorQuote.message || t('booking.checkout.quoteError')
+      : null;
+
+  const tripSection = (
+    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+      {branchSelector(car?.branchId)}
+      {inlineQuoteError && (
+        <Alert
+          severity="error"
+          action={
+            isRangeValid ? (
+              <Box
+                component="button"
+                type="button"
+                onClick={() => void refetchQuote()}
+                style={{
+                  background: 'transparent',
+                  border: 'none',
+                  color: 'inherit',
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                  textDecoration: 'underline',
+                }}
+              >
+                Retry
+              </Box>
+            ) : undefined
+          }
+        >
+          {inlineQuoteError}
+        </Alert>
+      )}
+    </Box>
+  );
+
   return (
-    <>{branchSelector(car?.branchId)}
-    <Container sx={{ pt: 2 }}><Alert severity="info">Pickup: {branchData?.branches.find((b: { id: string }) => b.id === car.branchId)?.name || 'Contact the rental office for pickup details'}. Any configured cross-branch drop-off fee is included in the quote.</Alert></Container>
     <BookingView
       t={t}
       car={car}
       startDate={isoStart}
       endDate={isoEnd}
+      pickupBranchName={pickupBranch?.name}
+      returnBranchName={returnBranch?.name}
+      branchTimezone={branchTimezone}
+      backHref={`/viewDetails/${car.id}?startDate=${encodeURIComponent(pickupDate)}&endDate=${encodeURIComponent(returnDate)}${returnBranchId ? `&returnBranchId=${encodeURIComponent(returnBranchId)}` : ''}`}
+      quoteUnavailable={!quote || Boolean(inlineQuoteError)}
+      tripSection={tripSection}
       bookingDuration={bookingDuration}
       subtotal={subtotal}
       taxAmount={taxAmount}
@@ -205,6 +261,5 @@ export const BookingContainer: React.FC = () => {
       error={error}
       loading={loadingCreate || loadingQuote}
     />
-    </>
   );
 };

@@ -2,7 +2,7 @@
 
 import { createTheme, responsiveFontSizes, Theme } from '@mui/material/styles';
 
-export const appFontFamily = 'Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+export const appFontFamily = 'var(--font-sans), Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
 
 export const designTokens = {
   fontFamily: appFontFamily,

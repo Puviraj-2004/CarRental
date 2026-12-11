@@ -91,39 +91,54 @@ export const carResolvers: Partial<Resolvers> = {
       return ctx.prisma.vehicleOperationAuditEvent.findMany({ where: { carId }, orderBy: { createdAt: 'desc' }, take: 200 });
     },
 
-    cars: (_: unknown, { pagination, filter }: QueryCarsArgs, ctx: GraphQLContext) =>
-      carService.getCars(
+    cars: (_: unknown, { pagination, filter }: QueryCarsArgs, ctx: GraphQLContext) => {
+      const isStaffOrAdmin = ['ADMIN', 'SUPER_ADMIN', 'STAFF'].includes(ctx.role ?? '');
+      return carService.getCars(
         pagination != null
           ? { page: pagination.page ?? undefined, pageSize: pagination.pageSize ?? undefined }
           : undefined,
-        filter != null
-          ? {
-              status:     (filter.status     ?? undefined) as CarStatus | undefined,
-              statusNot:  (filter.statusNot  ?? undefined) as CarStatus | undefined,
-              brandId:    filter.brandId    ?? undefined,
-              modelId:    filter.modelId    ?? undefined,
-              fuelTypeId: filter.fuelTypeId ?? undefined,
-              branchId:   ctx.role === 'ADMIN' && ctx.branchId ? ctx.branchId : (filter.branchId ?? undefined),
-              minPrice:   filter.minPrice   ?? undefined,
-              maxPrice:   filter.maxPrice   ?? undefined,
-              search:     filter.search     ?? undefined,
-            }
-          : undefined,
-      ),
+        {
+          status:     (filter?.status     ?? undefined) as CarStatus | undefined,
+          statusNot:  (filter?.statusNot  ?? undefined) as CarStatus | undefined,
+          brandId:    filter?.brandId    ?? undefined,
+          modelId:    filter?.modelId    ?? undefined,
+          fuelTypeId: filter?.fuelTypeId ?? undefined,
+          branchId:   ctx.role === 'ADMIN' && ctx.branchId ? ctx.branchId : (filter?.branchId ?? undefined),
+          minPrice:   filter?.minPrice   ?? undefined,
+          maxPrice:   filter?.maxPrice   ?? undefined,
+          search:     filter?.search     ?? undefined,
+          assignedOnly: !isStaffOrAdmin,
+        },
+      );
+    },
 
     availableCars: (
       _: unknown,
-      { startDate, endDate, pagination }: QueryAvailableCarsArgs,
+      { startDate, endDate, pagination, filter }: QueryAvailableCarsArgs,
       ctx: GraphQLContext,
-    ) =>
-      carService.getAvailableCars(
+    ) => {
+      const isStaffOrAdmin = ['ADMIN', 'SUPER_ADMIN', 'STAFF'].includes(ctx.role ?? '');
+      return carService.getAvailableCars(
         startDate,
         endDate,
         pagination != null
           ? { page: pagination.page ?? undefined, pageSize: pagination.pageSize ?? undefined }
           : undefined,
         ctx.role === 'ADMIN' ? (ctx.branchId ?? undefined) : undefined,
-      ),
+        {
+          branchId: filter?.branchId ?? undefined,
+          brandId: filter?.brandId ?? undefined,
+          modelId: filter?.modelId ?? undefined,
+          fuelTypeId: filter?.fuelTypeId ?? undefined,
+          search: filter?.search ?? undefined,
+          minPrice: filter?.minPrice ?? undefined,
+          maxPrice: filter?.maxPrice ?? undefined,
+          status: filter?.status ?? undefined,
+          statusNot: filter?.statusNot ?? undefined,
+          assignedOnly: !isStaffOrAdmin,
+        },
+      );
+    },
 
     carsByStatus: (
       _: unknown,

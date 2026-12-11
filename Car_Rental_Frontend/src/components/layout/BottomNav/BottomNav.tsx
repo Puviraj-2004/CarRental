@@ -60,7 +60,10 @@ export const BottomNav: React.FC = () => {
       }}
     >
       {navItems.map((item) => {
-        const isActive = pathname === item.path || (item.path === '/cars' && pathname.startsWith('/viewDetails/')) || (item.path === '/bookingRecords' && pathname.startsWith('/booking/'));
+        const isActive =
+          pathname === item.path ||
+          (item.path === '/cars' && pathname.startsWith('/viewDetails/')) ||
+          (item.path === '/bookingRecords' && (pathname === '/booking' || pathname.startsWith('/booking/')));
         return (
           <Box
             key={item.path}

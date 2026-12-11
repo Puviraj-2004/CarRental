@@ -138,7 +138,7 @@ type VehicleImageUploadTarget {
 extend type Query {
   car(id: ID!): Car
   cars(pagination: PaginationInput, filter: CarFilterInput): PaginatedCars!
-  availableCars(startDate: String!, endDate: String!, pagination: PaginationInput): PaginatedCars!
+  availableCars(startDate: String!, endDate: String!, pagination: PaginationInput, filter: CarFilterInput): PaginatedCars!
   carsByStatus(status: CarStatus!, pagination: PaginationInput): PaginatedCars!
   carAvailabilityCalendar(carId: ID!, month: Int!, year: Int!): [CalendarDay!]!
   fleetSchedule(carIds: [ID!]!, startDate: DateTime!, endDate: DateTime!): [FleetScheduleBooking!]!

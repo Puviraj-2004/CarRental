@@ -4,6 +4,7 @@ type Branch {
   address: String!
   phone: String!
   hours: String!
+  timezone: String!
   active: Boolean!
 }
 type VehicleTransfer {
@@ -32,6 +33,7 @@ input BranchInput {
   address: String!
   phone: String!
   hours: String!
+  timezone: String
 }
 extend type Car { branchId: ID }
 type DropRule { id: ID! fromBranchId: ID! toBranchId: ID! fee: Float! enabled: Boolean! }

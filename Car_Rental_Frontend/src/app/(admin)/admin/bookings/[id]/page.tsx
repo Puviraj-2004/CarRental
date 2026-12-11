@@ -19,6 +19,7 @@ import MenuItem from '@mui/material/MenuItem';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import Link from 'next/link';
+import { formatBranchDateTime } from '@/lib/dateUtils';
 import { useToast } from '@/lib/ToastContext';
 import { BookingDriversPanel } from '@/features/bookings/components/BookingDriversPanel';
 
@@ -32,6 +33,7 @@ const GET_ADMIN_BOOKING_DETAILS_QUERY = gql`
       endDate
       pickupBranchId
       returnBranchId
+      dropFee
       numberOfDays
       basePrice
       totalPrice
@@ -379,8 +381,8 @@ export default function AdminBookingDetailsPage() {
 
   const customerName = booking.guestName || booking.user?.fullName || booking.user?.email || 'Customer';
   const customerPhone = booking.guestPhone || booking.user?.phoneNumber || '-';
-  const startDate = new Date(booking.startDate).toLocaleDateString();
-  const endDate = new Date(booking.endDate).toLocaleDateString();
+  const startDate = formatBranchDateTime(booking.startDate);
+  const endDate = formatBranchDateTime(booking.endDate);
   const isCourtesy = booking.type === 'COURTESY';
   const isPayableRental = booking.type === 'RENTAL';
   const isOnsiteRental = isPayableRental && !booking.userId;
@@ -479,6 +481,12 @@ export default function AdminBookingDetailsPage() {
               <Grid item xs={12} sm={6}>
                 <FieldRow label="Base price" value={`${Number(booking.basePrice).toFixed(2)} EUR`} />
                 <Divider />
+                {Number(booking.dropFee ?? 0) > 0 && (
+                  <>
+                    <FieldRow label="Drop-off fee" value={`${Number(booking.dropFee).toFixed(2)} EUR`} />
+                    <Divider />
+                  </>
+                )}
                 <FieldRow label="Total price" value={`${Number(booking.totalPrice).toFixed(2)} EUR`} />
                 <Divider />
                 <FieldRow label="Created" value={new Date(booking.createdAt).toLocaleDateString()} />

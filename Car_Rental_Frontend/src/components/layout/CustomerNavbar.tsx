@@ -9,21 +9,25 @@ import MenuRoundedIcon from '@mui/icons-material/MenuRounded';
 import CloseRoundedIcon from '@mui/icons-material/CloseRounded';
 import ArrowForwardRoundedIcon from '@mui/icons-material/ArrowForwardRounded';
 import { useLanguage } from '@/lib/LanguageContext';
+import { useIsNativeApp } from '@/features/native/hooks/useIsNativeApp';
 import { LanguageSwitcher } from './LanguageSwitcher';
 import { isAdminRole } from '@/lib/permissions';
 
 export function CustomerNavbar() {
   const { t } = useLanguage();
+  const isNativeApp = useIsNativeApp();
   const { data: session, status } = useSession();
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
   const signedIn = status === 'authenticated';
+  const appName = t('common.appName');
+  const appInitial = (appName || 'S').trim().charAt(0).toUpperCase();
   const links = [
-    { href: '/', label: t('navbar.home') },
+    ...(!isNativeApp ? [{ href: '/', label: t('navbar.home') }] : []),
     { href: '/cars', label: t('navbar.cars') },
     ...(signedIn ? [{ href: '/bookingRecords', label: t('navbar.bookings') }, { href: '/profile', label: t('navbar.profile') }] : []),
-    { href: '/about', label: t('navbar.about') },
+    ...(!isNativeApp ? [{ href: '/about', label: t('navbar.about') }] : []),
   ];
   const logout = async () => {
     setLoggingOut(true);
@@ -40,11 +44,11 @@ export function CustomerNavbar() {
   });
 
   return <>
-    <AppBar position="sticky" elevation={0} sx={{ bgcolor: 'rgba(255,255,255,.96)', color: 'text.primary', borderBottom: '1px solid', borderColor: 'divider', backdropFilter: 'blur(16px)' }}>
+    <AppBar position="sticky" elevation={0} sx={{ pt: 'env(safe-area-inset-top)', bgcolor: 'rgba(255,255,255,.96)', color: 'text.primary', borderBottom: '1px solid', borderColor: 'divider', backdropFilter: 'blur(16px)' }}>
       <Container maxWidth="lg" sx={{ minHeight: { xs: 64, md: 76 }, display: 'flex', alignItems: 'center', gap: 2 }}>
-        <Stack component={Link} href="/" direction="row" spacing={1.25} alignItems="center" sx={{ color: 'text.primary', textDecoration: 'none', mr: 'auto' }}>
-          <Box aria-hidden sx={{ width: 36, height: 36, borderRadius: 2, display: 'grid', placeItems: 'center', bgcolor: 'primary.main', color: 'white', fontWeight: 900, fontSize: 22 }}>C</Box>
-          <Typography sx={{ fontWeight: 850, fontSize: 20, letterSpacing: '-.04em' }}>{t('common.appName')}</Typography>
+        <Stack component={Link} href={isNativeApp ? '/cars' : '/'} direction="row" spacing={1.25} alignItems="center" sx={{ color: 'text.primary', textDecoration: 'none', mr: 'auto' }}>
+          <Box aria-hidden sx={{ width: 36, height: 36, borderRadius: 1.5, display: 'grid', placeItems: 'center', bgcolor: 'primary.main', color: 'white', fontWeight: 900, fontSize: 20 }}>{appInitial}</Box>
+          <Typography sx={{ fontWeight: 850, fontSize: 20, letterSpacing: '-.04em' }}>{appName}</Typography>
         </Stack>
         <Stack component="nav" aria-label="Main navigation" direction="row" spacing={.25} sx={{ display: { xs: 'none', md: 'flex' } }}>{navigation()}</Stack>
         <Box sx={{ display: { xs: 'none', md: 'block' } }}><LanguageSwitcher /></Box>
@@ -53,7 +57,7 @@ export function CustomerNavbar() {
         <IconButton onClick={() => setOpen(true)} aria-label={t('navbar.openMenu')} sx={{ display: { md: 'none' }, border: '1px solid', borderColor: 'divider', borderRadius: 2 }}><MenuRoundedIcon /></IconButton>
       </Container>
     </AppBar>
-    <Drawer anchor="right" open={open} onClose={() => setOpen(false)} sx={{ '& .MuiDrawer-paper': { width: 'min(340px, 88vw)', p: 2 } }}>
+    <Drawer anchor="right" open={open} onClose={() => setOpen(false)} sx={{ '& .MuiDrawer-paper': { width: 'min(340px, 88vw)', p: 2, pt: 'calc(16px + env(safe-area-inset-top))', pb: 'calc(16px + env(safe-area-inset-bottom))' } }}>
       <Stack direction="row" alignItems="center" justifyContent="space-between" sx={{ mb: 2 }}><Typography sx={{ fontWeight: 800, fontSize: 18 }}>{t('common.appName')}</Typography><IconButton onClick={() => setOpen(false)} aria-label={t('navbar.closeMenu')}><CloseRoundedIcon /></IconButton></Stack>
       <Stack component="nav" aria-label="Mobile navigation" spacing={.5}>{navigation(true)}</Stack>
       <Box sx={{ mt: 'auto', pt: 3, borderTop: '1px solid', borderColor: 'divider' }}>

@@ -25,6 +25,7 @@ export interface Car {
   odometerKm?:     number;
   fuelLevelPercent?: number | null;
   primaryImageUrl: string;
+  images?:         Array<{ id: string; url: string }>;
   model:           VehicleModel;
   fuelType?:       FuelType | null;
   branchId?:       string | null;

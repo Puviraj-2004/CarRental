@@ -60,9 +60,15 @@ export const branchResolvers = {
         return tx.dropRule.upsert({ where: { fromBranchId_toBranchId: { fromBranchId: input.fromBranchId, toBranchId: input.toBranchId } }, create: input, update: { fee: input.fee, enabled: input.enabled } });
       });
     },
-    saveBranch: async (_: unknown, { id, input }: { id?: string; input: { name: string; address: string; phone: string; hours: string } }, ctx: GraphQLContext) => {
+    saveBranch: async (_: unknown, { id, input }: { id?: string; input: { name: string; address: string; phone: string; hours: string; timezone?: string } }, ctx: GraphQLContext) => {
       isSuperAdmin(ctx);
-      const data = { name: input.name.trim(), address: input.address.trim(), phone: input.phone.trim(), hours: input.hours.trim() };
+      const timezone = input.timezone?.trim() || 'Europe/Paris';
+      try {
+        Intl.DateTimeFormat(undefined, { timeZone: timezone });
+      } catch {
+        fail('Invalid branch timezone.');
+      }
+      const data = { name: input.name.trim(), address: input.address.trim(), phone: input.phone.trim(), hours: input.hours.trim(), timezone };
       if (Object.values(data).some(value => !value || value.length > 1000)) fail('All branch fields are required and must be under 1000 characters.');
       return id ? prisma.branch.update({ where: { id }, data }) : prisma.branch.create({ data });
     },

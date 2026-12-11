@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react';
 import { getSession, signIn, useSession } from 'next-auth/react';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { useLanguage } from '@/lib/LanguageContext';
 import { useIsNativeApp } from '@/features/native/hooks/useIsNativeApp';
 import { LoginView } from './LoginView';
@@ -11,6 +11,9 @@ import { defaultRouteForRole } from '@/lib/permissions';
 export const LoginContainer: React.FC = () => {
   const { t } = useLanguage();
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const rawCallback = searchParams.get('callbackUrl') || '';
+  const safeCallbackUrl = rawCallback.startsWith('/') && !rawCallback.startsWith('//') ? rawCallback : '';
   const isNativeApp = useIsNativeApp();
   const { data: session, status } = useSession();
   const [error, setError] = useState<string | null>(null);
@@ -40,12 +43,17 @@ export const LoginContainer: React.FC = () => {
       if (res?.error) {
         setError(t('auth.login.errorInvalid'));
       } else {
+        const currentSession = await getSession();
+        if (safeCallbackUrl) {
+          router.replace(safeCallbackUrl);
+          return;
+        }
         if (isNativeApp) {
-          const session = await getSession();
-          router.replace(defaultRouteForRole(session?.user?.role));
+          router.replace(defaultRouteForRole(currentSession?.user?.role));
           return;
         }
 
+        router.replace(defaultRouteForRole(currentSession?.user?.role));
         router.refresh();
       }
     } catch {

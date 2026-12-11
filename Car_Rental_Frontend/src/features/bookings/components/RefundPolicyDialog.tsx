@@ -1,4 +1,5 @@
 import React from 'react';
+import { gql, useQuery } from '@apollo/client';
 import CheckCircleIcon from '@mui/icons-material/CheckCircle';
 import WarningIcon from '@mui/icons-material/Warning';
 import Box from '@mui/material/Box';
@@ -23,6 +24,12 @@ interface RefundPolicyDialogProps {
   bookingDuration: number;
 }
 
+const GET_PUBLISHED_REFUND_RULES = gql`
+  query PublishedRefundRules {
+    publishedPolicy(key: REFUND_RULES)
+  }
+`;
+
 export const RefundPolicyDialog: React.FC<RefundPolicyDialogProps> = ({
   open,
   onConfirm,
@@ -31,9 +38,19 @@ export const RefundPolicyDialog: React.FC<RefundPolicyDialogProps> = ({
   bookingDuration,
 }) => {
   const { t } = useLanguage();
-  const fullRefundExample = estimatedTotal;
-  const partial75RefundExample = Math.round(estimatedTotal * 0.75 * 100) / 100;
-  const partial50RefundExample = Math.round(estimatedTotal * 0.5 * 100) / 100;
+  const { data: policyData } = useQuery<{ publishedPolicy?: Record<string, unknown> | null }>(
+    GET_PUBLISHED_REFUND_RULES,
+    { skip: !open, fetchPolicy: 'cache-first' }
+  );
+
+  const policy = policyData?.publishedPolicy ?? null;
+  const fullPct = typeof policy?.fullRefundPct === 'number' ? policy.fullRefundPct : 1;
+  const partial75Pct = typeof policy?.partial75Pct === 'number' ? policy.partial75Pct : 0.75;
+  const partial50Pct = typeof policy?.partial50Pct === 'number' ? policy.partial50Pct : 0.5;
+
+  const fullRefundExample = Math.round(estimatedTotal * fullPct * 100) / 100;
+  const partial75RefundExample = Math.round(estimatedTotal * partial75Pct * 100) / 100;
+  const partial50RefundExample = Math.round(estimatedTotal * partial50Pct * 100) / 100;
 
   const refundTiers = [
     {

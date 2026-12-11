@@ -57,6 +57,10 @@ export const GET_CARS_QUERY = gql`
           id
           name
         }
+        images {
+          id
+          url
+        }
       }
       pageInfo {
         totalCount
@@ -70,10 +74,11 @@ export const GET_CARS_QUERY = gql`
 `;
 
 export const GET_AVAILABLE_CARS_QUERY = gql`
-  query GetAvailableCars($startDate: String!, $endDate: String!, $pagination: PaginationInput) {
-    availableCars(startDate: $startDate, endDate: $endDate, pagination: $pagination) {
+  query GetAvailableCars($startDate: String!, $endDate: String!, $pagination: PaginationInput, $filter: CarFilterInput) {
+    availableCars(startDate: $startDate, endDate: $endDate, pagination: $pagination, filter: $filter) {
       items {
         id
+        branchId
         plateNumber
         basePrice
         status
@@ -89,6 +94,10 @@ export const GET_AVAILABLE_CARS_QUERY = gql`
         fuelType {
           id
           name
+        }
+        images {
+          id
+          url
         }
       }
       pageInfo {

@@ -11,16 +11,24 @@ import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import Card from '@mui/material/Card';
+import Checkbox from '@mui/material/Checkbox';
 import CircularProgress from '@mui/material/CircularProgress';
 import Container from '@mui/material/Container';
 import Divider from '@mui/material/Divider';
+import FormControlLabel from '@mui/material/FormControlLabel';
 import Grid from '@mui/material/Grid';
 import Paper from '@mui/material/Paper';
 import Stack from '@mui/material/Stack';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import Link from 'next/link';
-import { formatMoney } from '@/lib/moneyUtils';
+import {
+  BookingStepBar,
+  BookingVehicleCard,
+  PriceBreakdown,
+  SummaryRow,
+} from '@/components/ui';
+import { formatBranchDateTime, FRANCE_TIMEZONE } from '@/lib/dateUtils';
 import { RefundPolicyDialog } from './RefundPolicyDialog';
 
 interface BookingViewProps {
@@ -28,6 +36,12 @@ interface BookingViewProps {
   car: any;
   startDate: string;
   endDate: string;
+  pickupBranchName?: string;
+  returnBranchName?: string;
+  branchTimezone?: string;
+  backHref?: string;
+  quoteUnavailable?: boolean;
+  tripSection?: React.ReactNode;
   bookingDuration: number;
   subtotal: number;
   taxAmount: number;
@@ -38,29 +52,17 @@ interface BookingViewProps {
   loading: boolean;
 }
 
-const SummaryRow = ({ label, value, strong = false }: { label: string; value: React.ReactNode; strong?: boolean }) => (
-  <Stack direction="row" justifyContent="space-between" alignItems="center" spacing={2}>
-    <Typography variant="body2" sx={{ color: strong ? 'text.primary' : 'text.secondary', fontWeight: strong ? 750 : 600 }}>
-      {label}
-    </Typography>
-    <Typography variant="body2" sx={{ textAlign: 'right', fontWeight: strong ? 850 : 700 }}>
-      {value}
-    </Typography>
-  </Stack>
-);
-
-const formatTripDate = (value: string) =>
-  new Date(value).toLocaleDateString(undefined, {
-    day: '2-digit',
-    month: 'short',
-    year: 'numeric',
-  });
-
 export const BookingView: React.FC<BookingViewProps> = ({
   t,
   car,
   startDate,
   endDate,
+  pickupBranchName,
+  returnBranchName,
+  branchTimezone = FRANCE_TIMEZONE,
+  backHref,
+  quoteUnavailable = false,
+  tripSection,
   bookingDuration,
   subtotal,
   taxAmount,
@@ -72,6 +74,7 @@ export const BookingView: React.FC<BookingViewProps> = ({
 }) => {
   const formRef = useRef<HTMLFormElement | null>(null);
   const [policyDialogOpen, setPolicyDialogOpen] = useState(false);
+  const [policyAccepted, setPolicyAccepted] = useState(false);
 
   const carName = `${car.model?.brand?.name ?? ''} ${car.model?.name ?? ''}`.trim();
   const formattedTaxPercentage = Number.isInteger(taxPercentage) ? String(taxPercentage) : taxPercentage.toFixed(2);
@@ -122,12 +125,16 @@ export const BookingView: React.FC<BookingViewProps> = ({
             </Typography>
           </Box>
 
+          <BookingStepBar activeStep={0} />
+
           {error && <Alert severity="error">{error}</Alert>}
 
           <Box component="form" ref={formRef} onSubmit={onSubmit}>
             <Grid container spacing={3} alignItems="flex-start">
               <Grid item xs={12} md={7}>
-                <Paper variant="outlined" sx={{ p: { xs: 2.5, sm: 3 }, borderRadius: 2 }}>
+                <Stack spacing={3}>
+                  {tripSection}
+                  <Paper variant="outlined" sx={{ p: { xs: 2.5, sm: 3 }, borderRadius: 2 }}>
                   <Stack spacing={3}>
                     <Stack direction="row" spacing={1.5} alignItems="center">
                       <Box sx={{ display: 'grid', placeItems: 'center', width: 40, height: 40, borderRadius: 1, bgcolor: 'primary.light', color: 'primary.dark' }}>
@@ -175,7 +182,8 @@ export const BookingView: React.FC<BookingViewProps> = ({
                       </Grid>
                     </Grid>
                   </Stack>
-                </Paper>
+                  </Paper>
+                </Stack>
               </Grid>
 
               <Grid item xs={12} md={5}>
@@ -201,57 +209,68 @@ export const BookingView: React.FC<BookingViewProps> = ({
                       </Box>
                     </Stack>
 
-                    <Stack direction="row" spacing={2} alignItems="center">
-                      <Box sx={{ width: 108, height: 76, borderRadius: 1, overflow: 'hidden', border: '1px solid', borderColor: 'divider', bgcolor: 'grey.100', flexShrink: 0 }}>
-                        {car.primaryImageUrl ? (
-                          <img src={car.primaryImageUrl} alt={carName} style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
-                        ) : (
-                          <Box sx={{ display: 'grid', placeItems: 'center', height: '100%', color: 'text.secondary' }}>
-                            <DirectionsCarRoundedIcon />
-                          </Box>
-                        )}
-                      </Box>
-                      <Box sx={{ minWidth: 0 }}>
-                        <Typography variant="subtitle1" noWrap sx={{ fontWeight: 850 }}>
-                          {carName}
-                        </Typography>
-                        <Typography variant="body2" color="text.secondary">
-                          {car.fuelType?.name || t('booking.checkout.notSpecified')}
-                        </Typography>
-                      </Box>
+                    <Stack direction="row" justifyContent="space-between" alignItems="center" spacing={1}>
+                      <BookingVehicleCard
+                        imageUrl={car.primaryImageUrl}
+                        title={carName}
+                        subtitle={car.fuelType?.name || t('booking.checkout.notSpecified')}
+                      />
+                      <Button component={Link} href="/cars" size="small" sx={{ flexShrink: 0, minHeight: 32 }}>
+                        {t('flow.changeCar')}
+                      </Button>
                     </Stack>
 
                     <Divider />
 
                     <Stack spacing={1.5}>
+                      {pickupBranchName && <SummaryRow label={t('flow.pickupBranch')} value={pickupBranchName} />}
+                      {returnBranchName && <SummaryRow label={t('flow.returnBranch')} value={returnBranchName} />}
                       <SummaryRow
                         label={t('booking.checkout.startDate')}
                         value={
                           <Stack direction="row" spacing={0.75} alignItems="center">
                             <CalendarMonthRoundedIcon sx={{ fontSize: 16, color: 'text.secondary' }} />
-                            <span>{formatTripDate(startDate)}</span>
+                            <span>{formatBranchDateTime(startDate, branchTimezone)}</span>
                           </Stack>
                         }
                       />
-                      <SummaryRow label={t('booking.checkout.endDate')} value={formatTripDate(endDate)} />
+                      <SummaryRow label={t('booking.checkout.endDate')} value={formatBranchDateTime(endDate, branchTimezone)} />
                       <SummaryRow label={t('payment.common.tripDuration')} value={`${bookingDuration} ${t('payment.common.days')}`} />
                     </Stack>
 
                     <Divider />
 
-                    <Stack spacing={1.5}>
-                      <SummaryRow label={t('payment.common.subtotal')} value={formatMoney(subtotal)} />
-                      <SummaryRow label={`${t('payment.common.tax')} (${formattedTaxPercentage}%)`} value={formatMoney(taxAmount)} />
-                      <Divider />
-                      <SummaryRow label={t('booking.checkout.estimatedTotal')} value={formatMoney(estimatedTotal)} strong />
-                    </Stack>
+                    <PriceBreakdown
+                      subtotalLabel={t('payment.common.subtotal')}
+                      subtotal={subtotal}
+                      taxLabel={`${t('payment.common.tax')} (${formattedTaxPercentage}%)`}
+                      taxAmount={taxAmount}
+                      totalLabel={t('booking.checkout.estimatedTotal')}
+                      totalAmount={estimatedTotal}
+                    />
 
                     <Paper variant="outlined" sx={{ p: 2, borderRadius: 2, bgcolor: 'background.default' }}>
-                      <Stack direction="row" spacing={1.25} alignItems="flex-start">
-                        <ShieldOutlinedIcon color="primary" fontSize="small" />
-                        <Typography variant="body2" color="text.secondary">
-                          {t('booking.checkout.policyNotice')}
-                        </Typography>
+                      <Stack spacing={1.25}>
+                        <Stack direction="row" spacing={1.25} alignItems="flex-start">
+                          <ShieldOutlinedIcon color="primary" fontSize="small" />
+                          <Typography variant="body2" color="text.secondary">
+                            {t('booking.checkout.policyNotice')}
+                          </Typography>
+                        </Stack>
+                        <FormControlLabel
+                          control={
+                            <Checkbox
+                              checked={policyAccepted}
+                              onChange={(e) => setPolicyAccepted(e.target.checked)}
+                              disabled={loading}
+                            />
+                          }
+                          label={
+                            <Typography variant="body2" sx={{ fontWeight: 700 }}>
+                              {t('flow.acceptPolicy')}
+                            </Typography>
+                          }
+                        />
                       </Stack>
                     </Paper>
 
@@ -262,7 +281,7 @@ export const BookingView: React.FC<BookingViewProps> = ({
                         variant="contained"
                         size="large"
                         fullWidth
-                        disabled={loading}
+                        disabled={loading || quoteUnavailable || !policyAccepted}
                         startIcon={!loading && <DescriptionOutlinedIcon />}
                       >
                         {loading ? (
@@ -277,7 +296,7 @@ export const BookingView: React.FC<BookingViewProps> = ({
 
                       <Button
                         component={Link}
-                        href={`/viewDetails/${car.id}?startDate=${startDate}&endDate=${endDate}`}
+                        href={backHref || `/viewDetails/${car.id}`}
                         variant="outlined"
                         fullWidth
                         disabled={loading}

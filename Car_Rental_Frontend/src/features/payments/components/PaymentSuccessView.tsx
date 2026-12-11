@@ -3,16 +3,22 @@
 import React from 'react';
 import ArticleOutlinedIcon from '@mui/icons-material/ArticleOutlined';
 import CheckRoundedIcon from '@mui/icons-material/CheckRounded';
+import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import Chip from '@mui/material/Chip';
-import Container from '@mui/material/Container';
 import Divider from '@mui/material/Divider';
 import Paper from '@mui/material/Paper';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
 import Link from 'next/link';
-import { formatMoney } from '@/lib/moneyUtils';
+import {
+  BookingVehicleCard,
+  PageShell,
+  PriceBreakdown,
+  SummaryRow,
+} from '@/components/ui';
+import { formatBranchDateTime } from '@/lib/dateUtils';
 
 interface PaymentSuccessViewProps {
   t: (path: string) => string;
@@ -23,17 +29,6 @@ interface PaymentSuccessViewProps {
   totalAmount: number;
   taxPercentage: number;
 }
-
-const ReceiptRow = ({ label, value, strong = false }: { label: string; value: React.ReactNode; strong?: boolean }) => (
-  <Stack direction="row" justifyContent="space-between" alignItems="center" spacing={2}>
-    <Typography variant="body2" sx={{ color: strong ? 'text.primary' : 'text.secondary', fontWeight: strong ? 750 : 600 }}>
-      {label}
-    </Typography>
-    <Typography variant="body2" sx={{ textAlign: 'right', fontWeight: strong ? 800 : 650 }}>
-      {value}
-    </Typography>
-  </Stack>
-);
 
 export const PaymentSuccessView: React.FC<PaymentSuccessViewProps> = ({
   t,
@@ -46,11 +41,16 @@ export const PaymentSuccessView: React.FC<PaymentSuccessViewProps> = ({
   const carName = `${booking.car.model.brand.name} ${booking.car.model.name}`;
   const reference = String(booking.id).slice(0, 8).toUpperCase();
   const formattedTaxPercentage = Number.isInteger(taxPercentage) ? String(taxPercentage) : taxPercentage.toFixed(2);
+  const isConfirmed = booking.status === 'CONFIRMED';
 
   return (
-    <Box sx={{ bgcolor: 'background.default', minHeight: '100%' }}>
-    <Container maxWidth="md" sx={{ py: { xs: 3, md: 6 } }}>
+    <PageShell maxWidth="md">
       <Stack spacing={3}>
+        <Alert severity={isConfirmed ? 'success' : 'info'}>
+          {isConfirmed
+            ? 'Reservation confirmed. Next: staff will verify your documents before vehicle handover.'
+            : 'Payment received — confirming your reservation with Stripe. This page updates automatically.'}
+        </Alert>
         <Paper variant="outlined" sx={{ p: { xs: 2.5, sm: 4 }, borderRadius: 2 }}>
           <Stack spacing={2} alignItems="center" textAlign="center">
             <Box sx={{ display: 'grid', placeItems: 'center', width: 48, height: 48, borderRadius: 1, bgcolor: 'success.light', color: 'success.dark' }}>
@@ -76,34 +76,28 @@ export const PaymentSuccessView: React.FC<PaymentSuccessViewProps> = ({
             <Chip label={reference} size="small" variant="outlined" />
           </Stack>
 
-          <Stack direction="row" spacing={2} sx={{ mb: 3 }}>
-            <Box sx={{ width: 96, height: 64, borderRadius: 1, overflow: 'hidden', bgcolor: 'grey.100', border: '1px solid', borderColor: 'divider', flexShrink: 0 }}>
-              {booking.car.primaryImageUrl && (
-                <img src={booking.car.primaryImageUrl} alt={carName} style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
-              )}
-            </Box>
-            <Box sx={{ minWidth: 0 }}>
-              <Typography variant="subtitle1" sx={{ fontWeight: 800 }} noWrap>
-                {carName}
-              </Typography>
-              <Typography variant="body2" sx={{ color: 'text.secondary' }}>
-                {t('payment.common.plate')}: {booking.car.plateNumber}
-              </Typography>
-              <Typography variant="body2" sx={{ color: 'text.secondary' }}>
-                {booking.numberOfDays} {t('payment.common.days')}
-              </Typography>
-            </Box>
-          </Stack>
+          <Box sx={{ mb: 3 }}>
+            <BookingVehicleCard
+              imageUrl={booking.car.primaryImageUrl}
+              title={carName}
+              subtitle={`${t('payment.common.plate')}: ${booking.car.plateNumber}`}
+              secondaryMeta={`${booking.numberOfDays} ${t('payment.common.days')}`}
+            />
+          </Box>
 
           <Divider sx={{ my: 2 }} />
 
           <Stack spacing={1.5}>
-            <ReceiptRow label={t('payment.success.pickupDate')} value={new Date(booking.startDate).toLocaleDateString()} />
-            <ReceiptRow label={t('payment.success.returnDate')} value={new Date(booking.endDate).toLocaleDateString()} />
-            <ReceiptRow label={t('payment.common.subtotal')} value={formatMoney(subtotal)} />
-            <ReceiptRow label={`${t('payment.common.tax')} (${formattedTaxPercentage}%)`} value={formatMoney(taxAmount)} />
-            <Divider />
-            <ReceiptRow label={t('payment.success.totalCharged')} value={formatMoney(totalAmount)} strong />
+            <SummaryRow label={t('payment.success.pickupDate')} value={formatBranchDateTime(booking.startDate)} />
+            <SummaryRow label={t('payment.success.returnDate')} value={formatBranchDateTime(booking.endDate)} />
+            <PriceBreakdown
+              subtotalLabel={t('payment.common.subtotal')}
+              subtotal={subtotal}
+              taxLabel={`${t('payment.common.tax')} (${formattedTaxPercentage}%)`}
+              taxAmount={taxAmount}
+              totalLabel={t('payment.success.totalCharged')}
+              totalAmount={totalAmount}
+            />
           </Stack>
         </Paper>
 
@@ -116,7 +110,6 @@ export const PaymentSuccessView: React.FC<PaymentSuccessViewProps> = ({
           </Button>
         </Stack>
       </Stack>
-    </Container>
-    </Box>
+    </PageShell>
   );
 };

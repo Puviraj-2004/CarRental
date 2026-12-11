@@ -7,12 +7,17 @@ import Box from '@mui/material/Box';
 import CircularProgress from '@mui/material/CircularProgress';
 import { useLanguage } from '@/lib/LanguageContext';
 import { useToast } from '@/lib/ToastContext';
-import { getLocalDateInputValue } from '@/lib/dateUtils';
+import {
+  branchLocalToUtcIso,
+  DEFAULT_BOOKING_TIME,
+  FRANCE_TIMEZONE,
+  getLocalDateInputValue,
+} from '@/lib/dateUtils';
 import { CarsView } from './CarsView';
 import { GET_BRANDS_QUERY, GET_CARS_QUERY, GET_AVAILABLE_CARS_QUERY, GET_FUEL_TYPES_QUERY } from '../graphql/queries';
 import type { CarFilterInput } from '../hooks/useCar';
 
-const GET_BRANCHES_QUERY = gql`query CarsBranchOptions { branches { id name address active } }`;
+const GET_BRANCHES_QUERY = gql`query CarsBranchOptions { branches { id name address timezone active } }`;
 
 // Reinstated the original prop definitions [1]
 export interface CarsContainerProps {
@@ -37,9 +42,11 @@ export const CarsContainer: React.FC<CarsContainerProps> = ({
 
   const [currentPage, setCurrentPage] = useState(1);
 
-  // Read date-only parameters from the URL (Format: YYYY-MM-DD)
+  // Read date and drop-off location parameters from the URL
   const urlStartDate = searchParams.get('startDate') || '';
   const urlEndDate = searchParams.get('endDate') || '';
+  const urlReturnBranchId = searchParams.get('returnBranchId') || '';
+  const urlSort = searchParams.get('sort') || 'price_asc';
 
   const hasDates = !!(urlStartDate && urlEndDate);
 
@@ -48,6 +55,8 @@ export const CarsContainer: React.FC<CarsContainerProps> = ({
     brandId: undefined,
     modelId: undefined,
     fuelTypeId: undefined,
+    minPrice: undefined,
+    maxPrice: undefined,
     search: undefined,
   });
 
@@ -57,6 +66,10 @@ export const CarsContainer: React.FC<CarsContainerProps> = ({
     const modelId = searchParams.get('modelId') || undefined;
     const fuelTypeId = searchParams.get('fuelTypeId') || undefined;
     const branchId = searchParams.get('branchId') || undefined;
+    const rawMinPrice = searchParams.get('minPrice');
+    const rawMaxPrice = searchParams.get('maxPrice');
+    const minPrice = rawMinPrice !== null && rawMinPrice !== '' && !Number.isNaN(Number(rawMinPrice)) ? Number(rawMinPrice) : undefined;
+    const maxPrice = rawMaxPrice !== null && rawMaxPrice !== '' && !Number.isNaN(Number(rawMaxPrice)) ? Number(rawMaxPrice) : undefined;
 
     setFilters((prev) => ({
       ...prev,
@@ -64,6 +77,8 @@ export const CarsContainer: React.FC<CarsContainerProps> = ({
       modelId,
       fuelTypeId,
       branchId,
+      minPrice,
+      maxPrice,
       statusNot: 'UNAVAILABLE',
       search,
     }));
@@ -84,9 +99,6 @@ export const CarsContainer: React.FC<CarsContainerProps> = ({
     router.replace(`${pathname}${query}`, { scroll: false });
   };
 
-  const isoStartDate = urlStartDate ? `${urlStartDate}T12:00:00.000Z` : '';
-  const isoEndDate = urlEndDate ? `${urlEndDate}T12:00:00.000Z` : '';
-
   const { data: brandsData } = useQuery(GET_BRANDS_QUERY, {
     fetchPolicy: 'cache-first',
   });
@@ -95,6 +107,13 @@ export const CarsContainer: React.FC<CarsContainerProps> = ({
     fetchPolicy: 'cache-first',
   });
   const { data: branchesData } = useQuery(GET_BRANCHES_QUERY, { fetchPolicy: 'cache-first' });
+
+  const branchTimezone =
+    branchesData?.branches?.find((b: { id: string; timezone?: string }) => b.id === filters.branchId)?.timezone ||
+    FRANCE_TIMEZONE;
+
+  const isoStartDate = urlStartDate ? branchLocalToUtcIso(urlStartDate, DEFAULT_BOOKING_TIME, branchTimezone) : '';
+  const isoEndDate = urlEndDate ? branchLocalToUtcIso(urlEndDate, DEFAULT_BOOKING_TIME, branchTimezone) : '';
 
   // Query A: Executes ONLY when NO dates are selected [1]
   const { 
@@ -110,6 +129,8 @@ export const CarsContainer: React.FC<CarsContainerProps> = ({
         modelId: filters.modelId,
         fuelTypeId: filters.fuelTypeId,
         branchId: filters.branchId,
+        minPrice: filters.minPrice,
+        maxPrice: filters.maxPrice,
         search: filters.search,
       },
     },
@@ -124,6 +145,7 @@ export const CarsContainer: React.FC<CarsContainerProps> = ({
     error: errorAvail 
   } = useQuery(GET_AVAILABLE_CARS_QUERY, {
     variables: {
+      filter: filters,
       startDate: isoStartDate,
       endDate: isoEndDate,
       pagination: { page: currentPage, pageSize: 6 },
@@ -133,34 +155,28 @@ export const CarsContainer: React.FC<CarsContainerProps> = ({
   });
 
   const rawCars = hasDates ? availData?.availableCars?.items || [] : carsData?.cars?.items || [];
+  const sortedCars = React.useMemo(() => {
+    const list = [...rawCars];
+    if (urlSort === 'price_desc') {
+      return list.sort((a, b) => Number(b.basePrice) - Number(a.basePrice));
+    }
+    if (urlSort === 'name_asc') {
+      return list.sort((a, b) =>
+        `${a.model?.brand?.name ?? ''} ${a.model?.name ?? ''}`.localeCompare(
+          `${b.model?.brand?.name ?? ''} ${b.model?.name ?? ''}`
+        )
+      );
+    }
+    return list.sort((a, b) => Number(a.basePrice) - Number(b.basePrice));
+  }, [rawCars, urlSort]);
   const pageInfo = hasDates ? availData?.availableCars?.pageInfo : carsData?.cars?.pageInfo;
   const loading = hasDates ? loadingAvail : loadingCars;
   const error = hasDates ? errorAvail : errorCars;
 
-  // Client-side filtering fallback for availability results
-  const displayedCars = hasDates
-    ? rawCars.filter((car: any) => {
-        if (filters.search && !`${car.model.brand.name} ${car.model.name}`.toLowerCase().includes(filters.search.toLowerCase())) {
-          return false;
-        }
-        if (car.status === 'UNAVAILABLE') {
-          return false;
-        }
-        if (filters.brandId && car.model.brand.id !== filters.brandId) {
-          return false;
-        }
-        if (filters.modelId && car.model.id !== filters.modelId) {
-          return false;
-        }
-        if (filters.fuelTypeId && car.fuelType?.id !== filters.fuelTypeId) {
-          return false;
-        }
-        if (filters.branchId && car.branchId !== filters.branchId) return false;
-        return true;
-      })
-    : rawCars;
-
-  const handleFilterChange = (name: keyof CarFilterInput | 'startDate' | 'endDate', val: any) => {
+  const handleFilterChange = (
+    name: keyof CarFilterInput | 'startDate' | 'endDate' | 'returnBranchId' | 'sort',
+    val: any
+  ) => {
     setCurrentPage(1);
 
     if (name === 'startDate' || name === 'endDate') {
@@ -197,6 +213,8 @@ export const CarsContainer: React.FC<CarsContainerProps> = ({
       modelId: undefined,
       fuelTypeId: undefined,
       branchId: undefined,
+      minPrice: undefined,
+      maxPrice: undefined,
       search: undefined,
     });
   };
@@ -209,16 +227,18 @@ export const CarsContainer: React.FC<CarsContainerProps> = ({
   return (
     <CarsView
       t={t}
-      cars={displayedCars}
+      cars={sortedCars}
       pageInfo={pageInfo}
       loading={loading}
       error={error ? t('common.error') : null}
       filters={filters}
+      sortBy={urlSort}
       brands={brandsData?.brands || []}
       fuelTypes={fuelTypesData?.fuelTypes || []}
       branches={branchesData?.branches || []}
       startDate={urlStartDate}
       endDate={urlEndDate}
+      returnBranchId={urlReturnBranchId}
       onFilterChange={handleFilterChange}
       onClearFilters={handleClearFilters}
       onPageChange={handlePageChange}

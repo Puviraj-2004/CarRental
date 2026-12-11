@@ -74,10 +74,6 @@ const nextConfig = {
     workerThreads: false,
   },
 
-  eslint: {
-    ignoreDuringBuilds: true,
-  },
-
   typescript: {
     ignoreBuildErrors: true,
   },

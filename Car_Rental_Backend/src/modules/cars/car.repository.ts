@@ -21,6 +21,48 @@ const BLOCKING_STATUSES = [
   BookingStatus.ONGOING,
 ] as const;
 
+export interface FleetFilter {
+  status?:     CarStatus;
+  statusNot?:  CarStatus;
+  brandId?:    string;
+  modelId?:    string;
+  fuelTypeId?: string;
+  branchId?:   string;
+  minPrice?:   number;
+  maxPrice?:   number;
+  search?:     string;
+  assignedOnly?: boolean;
+}
+
+function fleetWhere(filter?: FleetFilter): Prisma.CarWhereInput {
+  const where: Prisma.CarWhereInput = {};
+
+  if (filter?.status)    where.status    = filter.status;
+  if (filter?.statusNot) where.status    = { not: filter.statusNot };
+  if (filter?.modelId)   where.modelId   = filter.modelId;
+  if (filter?.fuelTypeId) where.fuelTypeId = filter.fuelTypeId;
+  if (filter?.branchId === '__unassigned' && !filter?.assignedOnly) where.branchId = null;
+  else if (filter?.branchId && filter.branchId !== '__unassigned') where.branchId = filter.branchId;
+  else if (filter?.assignedOnly) where.branchId = { not: null };
+  if (filter?.assignedOnly) where.branch = { active: true };
+  if (filter?.brandId)   where.model     = { brandId: filter.brandId };
+
+  if (filter?.minPrice != null || filter?.maxPrice != null) {
+    where.basePrice = {};
+    if (filter?.minPrice != null) (where.basePrice as Prisma.DecimalFilter).gte = filter.minPrice;
+    if (filter?.maxPrice != null) (where.basePrice as Prisma.DecimalFilter).lte = filter.maxPrice;
+  }
+
+  if (filter?.search) {
+    where.OR = [
+      { plateNumber: { contains: filter.search, mode: 'insensitive' } },
+      { model: { name:  { contains: filter.search, mode: 'insensitive' } } },
+      { model: { brand: { name: { contains: filter.search, mode: 'insensitive' } } } },
+    ];
+  }
+  return where;
+}
+
 export class CarRepository {
   // ── Queries ────────────────────────────────────────────────────────────────
 
@@ -34,42 +76,9 @@ export class CarRepository {
 
   async findPaginated(
     p: NormalizedPagination,
-    filter?: {
-      status?:     CarStatus;
-      statusNot?:  CarStatus;
-      brandId?:    string;
-      modelId?:    string;
-      fuelTypeId?: string;
-      branchId?:   string;
-      minPrice?:   number;
-      maxPrice?:   number;
-      search?:     string;
-    },
+    filter?: FleetFilter,
   ): Promise<PaginatedResult<CarWithRelations>> {
-    const where: Prisma.CarWhereInput = {};
-
-    if (filter?.status)    where.status    = filter.status;
-    if (filter?.statusNot) where.status    = { not: filter.statusNot };
-    if (filter?.modelId)   where.modelId   = filter.modelId;
-    if (filter?.fuelTypeId) where.fuelTypeId = filter.fuelTypeId;
-    if (filter?.branchId === '__unassigned') where.branchId = null;
-    else if (filter?.branchId) where.branchId = filter.branchId;
-    if (filter?.brandId)   where.model     = { brandId: filter.brandId };
-
-    if (filter?.minPrice != null || filter?.maxPrice != null) {
-      where.basePrice = {};
-      if (filter?.minPrice != null) (where.basePrice as Prisma.DecimalFilter).gte = filter.minPrice;
-      if (filter?.maxPrice != null) (where.basePrice as Prisma.DecimalFilter).lte = filter.maxPrice;
-    }
-
-    if (filter?.search) {
-      where.OR = [
-        { plateNumber: { contains: filter.search, mode: 'insensitive' } },
-        { model: { name:  { contains: filter.search, mode: 'insensitive' } } },
-        { model: { brand: { name: { contains: filter.search, mode: 'insensitive' } } } },
-      ];
-    }
-
+    const where = fleetWhere(filter);
     const [items, totalCount] = await prisma.$transaction([
       prisma.car.findMany({
         where,
@@ -89,6 +98,7 @@ export class CarRepository {
     endDate:   Date,
     p:         NormalizedPagination,
     branchId?: string,
+    filter?: FleetFilter,
   ): Promise<PaginatedResult<CarWithRelations>> {
     const booked = await prisma.booking.findMany({
       where: {
@@ -106,6 +116,7 @@ export class CarRepository {
     const branchChangingBookings = await prisma.booking.findMany({ where: { status: { in: [...BLOCKING_STATUSES] } }, select: { carId: true, pickupBranchId: true, returnBranchId: true } });
     excludedIds.push(...branchChangingBookings.filter(b => b.pickupBranchId !== b.returnBranchId).map(b => b.carId));
     const where: Prisma.CarWhereInput = {
+      AND: [fleetWhere(filter)],
       status: CarStatus.AVAILABLE,
       transfers: { none: { status: { in: ['REQUESTED', 'IN_TRANSIT'] } } },
       id:     { notIn: excludedIds },
@@ -113,9 +124,9 @@ export class CarRepository {
     if (branchId) where.branchId = branchId;
 
     const [items, totalCount] = await prisma.$transaction([
-      prisma.car.findMany({ where, include: CAR_INCLUDE, skip: p.skip, take: p.take, orderBy: { basePrice: 'asc' } }),
+      prisma.car.findMany({ where, include: CAR_INCLUDE, skip: p.skip, take: p.take, orderBy: [{ basePrice: 'asc' }, { id: 'asc' }] }),
       prisma.car.count({ where }),
-    ]);
+    ], { isolationLevel: 'RepeatableRead' });
 
     return buildPaginatedResult(items, totalCount, p.page, p.pageSize);
   }

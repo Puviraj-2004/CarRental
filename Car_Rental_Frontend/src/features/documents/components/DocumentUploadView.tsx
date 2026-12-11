@@ -26,6 +26,7 @@ import DialogContent from '@mui/material/DialogContent';
 import DialogContentText from '@mui/material/DialogContentText';
 import DialogActions from '@mui/material/DialogActions';
 import PictureAsPdfIcon from '@mui/icons-material/PictureAsPdf';
+import { BookingStepBar } from '@/components/ui';
 
 interface UploadBoxProps {
   label: string;
@@ -264,21 +265,12 @@ export const DocumentUploadView: React.FC<DocumentUploadViewProps> = ({
   }, [addrProof]);
 
   return (
-    <Container maxWidth="lg" sx={{ py: 6 }}>
-      
-      <Box sx={{ mb: 5, display: 'flex', gap: 1, alignItems: 'center', bgcolor: 'primary.50', p: 2, borderRadius: '12px', border: '1px solid', borderColor: 'primary.100' }}>
-        <Typography variant="body2" sx={{ fontWeight: 700, color: 'primary.main' }}>
-          Step 1: Reservation (Complete)
-        </Typography>
-        <Typography variant="body2" sx={{ color: 'text.secondary', mx: 1 }}>➔</Typography>
-        <Typography variant="body2" sx={{ fontWeight: 800, color: 'secondary.main' }}>
-          Step 2: Document Verification (Active)
-        </Typography>
-        <Typography variant="body2" sx={{ color: 'text.secondary', mx: 1 }}>➔</Typography>
-        <Typography variant="body2" sx={{ fontWeight: 700, color: 'text.secondary' }}>
-          {adminMode ? 'Step 3: Admin Review' : 'Step 3: Payment (Pending)'}
-        </Typography>
-      </Box>
+    <Container maxWidth="lg" sx={{ py: { xs: 3, md: 5 } }}>
+      {!adminMode && (
+        <Box sx={{ mb: 4 }}>
+          <BookingStepBar activeStep={2} />
+        </Box>
+      )}
 
       <Box sx={{ mb: 4 }}>
         <Typography variant="h4" sx={{ fontWeight: 800, letterSpacing: '-0.5px', mb: 1 }}>
