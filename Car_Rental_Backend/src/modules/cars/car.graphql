@@ -1,0 +1,184 @@
+enum CarStatus {
+  AVAILABLE
+  RESERVED
+  RENTED
+  UNAVAILABLE
+  MAINTENANCE
+}
+
+enum MaintenanceStatus { SCHEDULED IN_PROGRESS COMPLETED CANCELLED }
+enum InspectionType { PICKUP RETURN }
+
+type Brand {
+  id:   ID!
+  name: String!
+}
+
+type VehicleModel {
+  id:    ID!
+  name:  String!
+  brand: Brand!
+}
+
+type FuelType {
+  id:   ID!
+  name: String!
+}
+
+type CarImage {
+  id:       ID!
+  carId:    String!
+  url:      String!
+  publicId: String!
+}
+
+type Car {
+  id:                   ID!
+  plateNumber:          String!
+  basePrice:            Float!
+  status:               CarStatus!
+  primaryImageUrl:      String!
+  primaryImagePublicId: String # <-- Updated: Made nullable (removed !) to prevent errors if no cover exists [1]
+  model:                VehicleModel!
+  fuelType:             FuelType
+  images:               [CarImage!]!
+  odometerKm:           Int!
+  fuelLevelPercent:     Int
+  maintenanceRecords:   [MaintenanceRecord!]!
+  inspections:          [VehicleInspection!]!
+}
+
+type MaintenanceRecord {
+  id: ID!
+  carId: ID!
+  status: MaintenanceStatus!
+  reason: String!
+  notes: String
+  scheduledAt: DateTime
+  startedAt: DateTime
+  completedAt: DateTime
+  createdBy: ID!
+  createdAt: DateTime!
+}
+
+type InspectionPhoto { id: ID!, url: String!, publicId: String, label: String }
+type VehicleInspection {
+  id: ID!
+  carId: ID!
+  bookingId: ID
+  type: InspectionType!
+  odometerKm: Int!
+  fuelLevelPercent: Int
+  notes: String
+  createdBy: ID!
+  createdAt: DateTime!
+  photos: [InspectionPhoto!]!
+}
+type VehicleOperationAuditEvent { id: ID!, carId: ID!, actorId: ID!, action: String!, metadata: JSON, createdAt: DateTime! }
+
+input ImageInput {
+  url: String!
+  publicId: String!
+}
+
+type PaginatedCars {
+  items:    [Car!]!
+  pageInfo: PageInfo!
+}
+
+type CalendarDay {
+  date:      String!
+  available: Boolean!
+  bookingId: String
+}
+type FleetScheduleBooking { id: ID!, carId: ID!, startDate: DateTime!, endDate: DateTime!, status: BookingStatus! }
+
+input AddCarInput {
+  branchId:     ID!
+  modelId:      ID!
+  plateNumber:  String!
+  fuelTypeId:   ID
+  basePrice:    Float!
+  status:       CarStatus
+  primaryImage: ImageInput # <-- Corrected: Removed duplicate "Upload" definition [1]
+}
+
+input UpdateCarInput {
+  plateNumber:  String
+  fuelTypeId:   ID
+  basePrice:    Float
+  primaryImage: ImageInput # <-- Corrected: Removed duplicate "Upload" definition [1]
+}
+
+input CarFilterInput {
+  status:     CarStatus
+  statusNot:  CarStatus
+  brandId:    ID
+  modelId:    ID
+  fuelTypeId: ID
+  branchId:   ID
+  minPrice:   Float
+  maxPrice:   Float
+  search:     String
+}
+
+input VehicleImageUploadRequestInput {
+  fileName: String!
+  contentType: String!
+  size: Int!
+}
+
+type VehicleImageUploadTarget {
+  key: String!
+  uploadUrl: String!
+  publicUrl: String!
+  expiresAt: DateTime!
+}
+
+extend type Query {
+  car(id: ID!): Car
+  cars(pagination: PaginationInput, filter: CarFilterInput): PaginatedCars!
+  availableCars(startDate: String!, endDate: String!, pagination: PaginationInput, filter: CarFilterInput): PaginatedCars!
+  carsByStatus(status: CarStatus!, pagination: PaginationInput): PaginatedCars!
+  carAvailabilityCalendar(carId: ID!, month: Int!, year: Int!): [CalendarDay!]!
+  fleetSchedule(carIds: [ID!]!, startDate: DateTime!, endDate: DateTime!): [FleetScheduleBooking!]!
+  
+  brands: [Brand!]!
+  models: [VehicleModel!]!
+  fuelTypes: [FuelType!]!
+  carMaintenance(carId: ID!): [MaintenanceRecord!]!
+  carInspections(carId: ID!): [VehicleInspection!]!
+  vehicleOperationAudit(carId: ID!): [VehicleOperationAuditEvent!]!
+
+}
+
+extend type Mutation {
+  createVehicleImageUploadTargets(carId: ID!, files: [VehicleImageUploadRequestInput!]!): [VehicleImageUploadTarget!]!
+  addCar(input: AddCarInput!): Car!
+  updateCar(id: ID!, input: UpdateCarInput!): Car!
+  deleteCar(id: ID!): Boolean!
+  uploadCarImages(carId: ID!, images: [ImageInput!]!, setPrimary: Boolean): Car! 
+  deleteCarImage(imageId: ID!): Boolean!
+  setPrimaryImage(carId: ID!, imageId: ID!): Car!
+  updateCarStatus(id: ID!, status: CarStatus!): Car!
+  updateCarPricing(id: ID!, basePrice: Float!): Car!
+  scheduleCarMaintenance(id: ID!): Car!
+  createMaintenanceRecord(carId: ID!, reason: String!, notes: String, scheduledAt: DateTime): MaintenanceRecord!
+  updateMaintenanceRecord(id: ID!, status: MaintenanceStatus!, notes: String): MaintenanceRecord!
+  createVehicleInspection(carId: ID!, bookingId: ID, type: InspectionType!, odometerKm: Int!, fuelLevelPercent: Int, notes: String, photos: [ImageInput!]): VehicleInspection!
+
+  # ── Brand CRUD Operations ──────────────────────────────────
+  createBrand(name: String!): Brand!
+  updateBrand(id: ID!, name: String!): Brand!
+  deleteBrand(id: ID!): Boolean!
+
+  # ── Model CRUD Operations ──────────────────────────────────
+  createModel(name: String!, brandId: ID!): VehicleModel!
+  updateModel(id: ID!, name: String, brandId: ID): VehicleModel!
+  deleteModel(id: ID!): Boolean!
+
+  # ── FuelType CRUD Operations ───────────────────────────────
+  createFuelType(name: String!): FuelType!
+  updateFuelType(id: ID!, name: String!): FuelType!
+  deleteFuelType(id: ID!): Boolean!
+}

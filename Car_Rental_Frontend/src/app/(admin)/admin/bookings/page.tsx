@@ -1,5 +1,17 @@
-import { AdminBookingsContainer } from '@/components/features/admin/bookings/AdminBookingsContainer';
+'use client';
+
+import React, { Suspense } from 'react';
+import { PageLoader } from '@/components/ui';
+import { AdminBookingsContainer } from '@/features/admin/components/AdminBookingsContainer';
 
 export default function AdminBookingsPage() {
-  return <AdminBookingsContainer />;
+  return (
+    <Suspense fallback={<PageLoader />}>
+      <AdminBookingsContainer
+        lane="ONLINE"
+        title="Online Bookings"
+        subtitle="Manage customer-created rental bookings with user accounts, payment, and document verification."
+      />
+    </Suspense>
+  );
 }

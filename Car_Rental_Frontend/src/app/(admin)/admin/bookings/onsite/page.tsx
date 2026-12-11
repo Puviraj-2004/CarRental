@@ -1,9 +1,19 @@
-import { AdminBookingsContainer } from '@/components/features/admin/bookings/AdminBookingsContainer';
+'use client';
 
-export default function AdminOnsiteBookingsPage() {
+import React from 'react';
+import { PageLoader } from '@/components/ui';
+import { AdminBookingsContainer } from '@/features/admin/components/AdminBookingsContainer';
+
+export default function AdminBookingsOnsitePage() {
   return (
-    <AdminBookingsContainer
-      viewFilter={{ labelKey: 'admin.onsiteWalkIns', walkInOnly: true, bookingType: 'RENTAL' }}
-    />
+    <React.Suspense fallback={<PageLoader />}>
+      <AdminBookingsContainer
+        lane="ONSITE"
+        title="Onsite Rentals"
+        subtitle="Manage walk-in rental bookings created by staff without a linked user account."
+        createHref="/admin/bookings/onsite/new"
+        createLabel="Create Onsite Rental"
+      />
+    </React.Suspense>
   );
 }

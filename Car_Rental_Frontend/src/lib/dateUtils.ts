@@ -105,3 +105,130 @@ export function getMinPickupDate(): string {
   minDate.setHours(minDate.getHours() + 2);
   return minDate.toISOString().split('T')[0];
 }
+
+export function getLocalDateInputValue(date = new Date()): string {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+
+  return `${year}-${month}-${day}`;
+}
+
+export function getNextDateInputValue(dateStr: string): string {
+  if (!dateStr) return getLocalDateInputValue();
+
+  const date = new Date(`${dateStr}T00:00:00`);
+  date.setDate(date.getDate() + 1);
+
+  return getLocalDateInputValue(date);
+}
+
+export function getDateRangeDurationDays(startDate: string, endDate: string): number {
+  if (!startDate || !endDate) return 0;
+
+  const start = new Date(`${startDate}T00:00:00`);
+  const end = new Date(`${endDate}T00:00:00`);
+
+  return Math.max(0, Math.ceil((end.getTime() - start.getTime()) / (1000 * 60 * 60 * 24)));
+}
+
+export function formatDateInputForDisplay(dateStr: string): string {
+  if (!dateStr) return 'N/A';
+
+  const date = new Date(`${dateStr}T00:00:00`);
+  if (Number.isNaN(date.getTime())) return 'N/A';
+
+  return date.toLocaleDateString(undefined, {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+  });
+}
+
+export const FRANCE_TIMEZONE = 'Europe/Paris';
+export const DEFAULT_BOOKING_TIME = '12:00';
+
+export function normalizeTimeInput(value?: string | null, fallback = DEFAULT_BOOKING_TIME): string {
+  if (!value || !/^\d{2}:\d{2}$/.test(value)) return fallback;
+  return value;
+}
+
+/**
+ * Convert a branch-local wall-clock date (YYYY-MM-DD) and time (HH:MM)
+ * in the given IANA timezone (defaults to Europe/Paris) to a UTC ISO string,
+ * handling CET/CEST daylight saving transitions accurately.
+ */
+export function branchLocalToUtcIso(
+  dateStr: string,
+  timeStr: string = DEFAULT_BOOKING_TIME,
+  timeZone: string = FRANCE_TIMEZONE
+): string {
+  if (!dateStr) return '';
+  const safeTime = normalizeTimeInput(timeStr);
+  const [year, month, day] = dateStr.split('-').map(Number);
+  const [hour, minute] = safeTime.split(':').map(Number);
+  if (!year || !month || !day || Number.isNaN(hour) || Number.isNaN(minute)) return '';
+
+  const formatter = new Intl.DateTimeFormat('en-CA', {
+    timeZone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hourCycle: 'h23',
+  });
+
+  const getOffsetMs = (utcMs: number): number => {
+    const parts = formatter.formatToParts(new Date(utcMs));
+    const map: Record<string, number> = {};
+    for (const part of parts) {
+      if (part.type !== 'literal') map[part.type] = Number(part.value);
+    }
+    const asUtc = Date.UTC(
+      map.year,
+      map.month - 1,
+      map.day,
+      map.hour === 24 ? 0 : map.hour,
+      map.minute,
+      map.second
+    );
+    return asUtc - utcMs;
+  };
+
+  const utcGuess = Date.UTC(year, month - 1, day, hour, minute, 0);
+  const firstPass = utcGuess - getOffsetMs(utcGuess);
+  const secondPass = utcGuess - getOffsetMs(firstPass);
+  return new Date(secondPass).toISOString();
+}
+
+export function formatBranchDateTime(
+  value: Date | string | null | undefined,
+  timeZone: string = FRANCE_TIMEZONE,
+  options?: { includeZone?: boolean }
+): string {
+  if (!value) return 'N/A';
+  const dateObj = typeof value === 'string' ? new Date(value) : value;
+  if (Number.isNaN(dateObj.getTime())) return 'N/A';
+
+  const includeZone = options?.includeZone ?? true;
+  return dateObj.toLocaleString(undefined, {
+    timeZone,
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+    ...(includeZone ? { timeZoneName: 'short' } : {}),
+  });
+}
+
+export function getExactDurationDays(startIso: string, endIso: string): number {
+  if (!startIso || !endIso) return 0;
+  const start = new Date(startIso).getTime();
+  const end = new Date(endIso).getTime();
+  if (Number.isNaN(start) || Number.isNaN(end) || end <= start) return 0;
+  return Math.floor((end - start) / (1000 * 60 * 60 * 24));
+}

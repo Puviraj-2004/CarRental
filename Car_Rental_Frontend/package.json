@@ -5,17 +5,22 @@
   "main": "index.js",
   "scripts": {
     "dev": "next dev",
-    "build": "next build",
+    "build": "npm run typecheck && next build",
+    "typecheck": "tsc --noEmit",
     "start": "next start",
+    "start:production": "npm run build && npm start",
     "lint": "next lint",
     "analyze": "ANALYZE=true next build",
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "test": "node --test tests/*.test.ts"
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
   "dependencies": {
     "@apollo/client": "^3.14.0",
+    "@capacitor/android": "^8.4.1",
+    "@capacitor/cli": "^8.4.1",
+    "@capacitor/core": "^8.4.1",
     "@emotion/cache": "^11.14.0",
     "@emotion/react": "^11.13.5",
     "@emotion/styled": "^11.13.0",
@@ -36,7 +41,7 @@
     "framer-motion": "^12.23.26",
     "graphql": "^16.12.0",
     "js-cookie": "^3.0.5",
-    "next": "^15.2.0",
+    "next": "16.5.0",
     "next-auth": "^4.24.13",
     "next-pwa": "^5.6.0",
     "nodemailer": "^7.0.11",

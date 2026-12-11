@@ -1,10 +1,12 @@
-import { BookingContainer } from '@/components/features/booking/BookingContainer';
-import { Suspense } from 'react';
-import { Box, CircularProgress } from '@mui/material';
+'use client';
 
-export default function BookingPage() {
+import React, { Suspense } from 'react';
+import { PageLoader } from '@/components/ui';
+import { BookingContainer } from '@/features/bookings/components/BookingContainer';
+
+export default function CustomerBookingPage() {
   return (
-    <Suspense fallback={<Box sx={{ display: 'flex', height: '100vh', justifyContent: 'center', alignItems: 'center' }}><CircularProgress /></Box>}>
+    <Suspense fallback={<PageLoader />}>
       <BookingContainer />
     </Suspense>
   );

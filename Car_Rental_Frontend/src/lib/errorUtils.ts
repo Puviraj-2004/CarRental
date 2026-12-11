@@ -10,10 +10,31 @@
  */
 
 interface ApolloLikeError {
-  graphQLErrors?: Array<{ message: string }>;
+  graphQLErrors?: Array<{ message: string; extensions?: { code?: string; requestId?: string } }>;
   networkError?: Error | null;
   message?: string;
 }
+
+export interface ErrorMetadata {
+  code?: string;
+  requestId?: string;
+}
+
+export function getErrorMetadata(error: unknown): ErrorMetadata {
+  const first = (error as ApolloLikeError | undefined)?.graphQLErrors?.[0];
+  return {
+    code: first?.extensions?.code,
+    requestId: first?.extensions?.requestId,
+  };
+}
+
+const STANDARD_MESSAGES: Record<string, string> = {
+  UNAUTHENTICATED: 'Votre session a expiré. Veuillez vous reconnecter.',
+  FORBIDDEN: 'Vous n’êtes pas autorisé à effectuer cette action.',
+  RATE_LIMIT_EXCEEDED: 'Trop de tentatives. Veuillez réessayer dans quelques instants.',
+  SERVICE_UNAVAILABLE: 'Ce service est temporairement indisponible. Veuillez réessayer plus tard.',
+  INTERNAL_SERVER_ERROR: 'Une erreur inattendue est survenue. Veuillez réessayer.',
+};
 
 /**
  * Extract a user-safe error message.
@@ -28,7 +49,11 @@ export function getSafeErrorMessage(error: unknown, fallback: string): string {
   // Apollo GraphQL errors — messages come from our backend AppError (safe)
   const apolloErr = error as ApolloLikeError;
   if (apolloErr.graphQLErrors && apolloErr.graphQLErrors.length > 0) {
-    return apolloErr.graphQLErrors[0].message || fallback;
+    const first = apolloErr.graphQLErrors[0];
+    const standardMessage = first.extensions?.code
+      ? STANDARD_MESSAGES[first.extensions.code]
+      : undefined;
+    return standardMessage || first.message || fallback;
   }
 
   // Network errors — don't expose internals

@@ -1,0 +1,139 @@
+enum BookingStatus {
+  RESERVED
+  CONFIRMED
+  ONGOING
+  COMPLETED
+  EXPIRED
+  CANCELLED
+  REJECTED
+}
+
+enum BookingType {
+  RENTAL
+  COURTESY
+}
+
+enum AdminBookingLane {
+  ONLINE
+  ONSITE
+  COURTESY
+}
+
+enum DriverRole { PRIMARY ADDITIONAL }
+enum DriverEligibilityStatus { PENDING APPROVED REJECTED }
+
+type BookingDriver {
+  id: ID!
+  bookingId: ID!
+  role: DriverRole!
+  fullName: String!
+  email: String
+  phone: String
+  dateOfBirth: DateTime!
+  licenseNumber: String!
+  licenseExpiry: DateTime!
+  licenseCountry: String!
+  licenseDocumentId: ID
+  consentAt: DateTime
+  status: DriverEligibilityStatus!
+  rejectionReason: String
+  reviewedBy: ID
+  reviewedAt: DateTime
+  createdAt: DateTime!
+  updatedAt: DateTime!
+}
+
+type Booking {
+  id:             ID!
+  carId:          String!
+  userId:         String
+  startDate:      DateTime!
+  endDate:        DateTime!
+  pickupAt:       DateTime!
+  returnAt:       DateTime!
+  numberOfDays:   Int!
+  basePrice:      Float!
+  subtotal:       Float!
+  taxRate:        Float!
+  taxAmount:      Float!
+  totalPrice:     Float!
+  guestName:      String
+  guestPhone:     String
+  notes:          String
+  status:         BookingStatus!
+  type:           BookingType!
+  car:            Car!
+  user:           User
+  payment:        Payment
+  documents:      Documents
+  documentRejectedAt: DateTime
+  documentReuploadDeadline: DateTime
+  reminderSentAt: DateTime
+  createdAt:      DateTime!
+  updatedAt:      DateTime!
+  drivers:        [BookingDriver!]!
+}
+
+type PaginatedBookings {
+  items:    [Booking!]!
+  pageInfo: PageInfo!
+}
+
+input CreateBookingInput {
+  carId:      ID!
+  startDate:  String!
+  endDate:    String!
+  guestName:  String
+  guestPhone: String
+  notes:      String
+  type:       BookingType
+}
+
+input UpdateBookingInput {
+  notes:      String
+  guestName:  String
+  guestPhone: String
+}
+
+input BookingFilterInput {
+  status:    BookingStatus
+  type:      BookingType
+  lane:      AdminBookingLane
+  userId:    ID
+  carId:     ID
+  startDate: String
+  endDate:   String
+}
+
+type BookingQuote {
+  carId:        ID!
+  startDate:    DateTime!
+  endDate:      DateTime!
+  numberOfDays: Int!
+  basePrice:    Float!
+  subtotal:     Float!
+  taxRate:      Float!
+  taxAmount:    Float!
+  totalPrice:   Float!
+  currency:     String!
+}
+
+extend type Query {
+  booking(id: ID!):                                                  Booking
+  bookingQuote(carId: ID!, startDate: String!, endDate: String!, type: BookingType, pickupBranchId: ID, returnBranchId: ID): BookingQuote!
+  myBookings(pagination: PaginationInput):                           PaginatedBookings!
+  bookings(pagination: PaginationInput, filter: BookingFilterInput): PaginatedBookings!
+  bookingDrivers(bookingId: ID!): [BookingDriver!]!
+}
+
+extend type Mutation {
+  createBooking(input: CreateBookingInput!):                  Booking!
+  adminCreateBooking(input: CreateBookingInput!):             Booking!
+  cancelBooking(id: ID!):                                     Booking!
+  updateBooking(id: ID!, input: UpdateBookingInput!):         Booking!
+  adminUpdateBookingStatus(id: ID!, status: BookingStatus!):  Booking!
+  extendBookingDates(id: ID!, newEndDate: String!):           Booking!
+  addBookingDriver(bookingId: ID!, role: DriverRole!, fullName: String!, email: String, phone: String, dateOfBirth: DateTime!, licenseNumber: String!, licenseExpiry: DateTime!, licenseCountry: String!, licenseDocumentId: ID, consent: Boolean!): BookingDriver!
+  removeBookingDriver(id: ID!): Boolean!
+  reviewBookingDriver(id: ID!, status: DriverEligibilityStatus!, rejectionReason: String): BookingDriver!
+}

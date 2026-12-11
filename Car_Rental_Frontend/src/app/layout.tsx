@@ -1,40 +1,38 @@
-import type { Metadata, Viewport } from 'next';
-import { Roboto } from 'next/font/google';
+import React from 'react';
+import type { Viewport } from 'next';
 import { Providers } from './providers';
 
-// 1. Optimize Font Loading (Standard for MUI)
-const roboto = Roboto({
-  weight: ['300', '400', '500', '700'],
-  subsets: ['latin'],
-  display: 'swap',
-  variable: '--font-roboto',
-});
-
-// 2. SEO Metadata
-export const metadata: Metadata = {
-  title: 'Premium Car Rental',
-  description: 'Experience luxury and comfort with our premium fleet. Instant booking, AI verification, and best rates guaranteed.',
-};
-
-// 3. Viewport (For Mobile Responsiveness)
 export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
-  maximumScale: 1,
+  viewportFit: 'cover',
 };
 
-export default function RootLayout({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
+export const metadata = {
+  title: 'CarRental — Fleet & Mobility',
+  description: 'Minimalist car rental in France with transparent pricing and digital verification.',
+};
+
+export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={roboto.variable}>
+    <html lang="fr" suppressHydrationWarning translate="no">
       <head>
-        <link rel="manifest" href="/manifest.json" />
-        <meta name="theme-color" content="#0F172A" />
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
+        <link
+          href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap"
+          rel="stylesheet"
+        />
       </head>
-      <body style={{ margin: 0, padding: 0 }}>
+      <body
+        style={{
+          margin: 0,
+          padding: 0,
+          ['--font-sans' as string]: "'Inter', system-ui, -apple-system, sans-serif",
+          ['--font-display' as string]: "'Plus Jakarta Sans', 'Inter', system-ui, -apple-system, sans-serif",
+          fontFamily: "var(--font-sans)",
+        }}
+      >
         <Providers>
           {children}
         </Providers>

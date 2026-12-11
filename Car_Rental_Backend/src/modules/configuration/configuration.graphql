@@ -1,0 +1,74 @@
+enum ConfigurationPolicyKey {
+  BOOKING_TIMING
+  REFUND_RULES
+  BRANCH_OPERATIONS
+  DOCUMENT_RETENTION
+  NOTIFICATION_TEMPLATES
+  DRIVER_POLICY
+  OCR_POLICY
+}
+
+enum ConfigurationPolicyCategory {
+  BOOKING
+  BRANCH
+  DOCUMENT
+  NOTIFICATION
+}
+
+enum ConfigurationPolicyStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
+type ConfigurationPolicyVersion {
+  id: ID!
+  version: Int!
+  status: ConfigurationPolicyStatus!
+  value: JSON!
+  effectiveFrom: DateTime
+  publishedAt: DateTime
+  createdById: ID!
+  createdAt: DateTime!
+}
+
+type ConfigurationPolicy {
+  id: ID!
+  key: ConfigurationPolicyKey!
+  category: ConfigurationPolicyCategory!
+  description: String!
+  activeVersion: Int
+  createdAt: DateTime!
+  updatedAt: DateTime!
+  versions: [ConfigurationPolicyVersion!]!
+}
+
+type ConfigurationAuditEvent {
+  id: ID!
+  actorId: ID!
+  policyId: ID
+  action: String!
+  beforeValue: JSON
+  afterValue: JSON
+  reason: String
+  createdAt: DateTime!
+}
+
+input SaveConfigurationPolicyDraftInput {
+  key: ConfigurationPolicyKey!
+  value: JSON!
+  effectiveFrom: DateTime
+  reason: String
+}
+
+extend type Query {
+  publishedPolicy(key: ConfigurationPolicyKey!): JSON
+  configurationPolicies: [ConfigurationPolicy!]!
+  configurationPolicyHistory(key: ConfigurationPolicyKey!): [ConfigurationPolicyVersion!]!
+  configurationAuditEvents(limit: Int = 50): [ConfigurationAuditEvent!]!
+}
+
+extend type Mutation {
+  saveConfigurationPolicyDraft(input: SaveConfigurationPolicyDraftInput!): ConfigurationPolicyVersion!
+  publishConfigurationPolicy(key: ConfigurationPolicyKey!, version: Int!, reason: String): ConfigurationPolicyVersion!
+}

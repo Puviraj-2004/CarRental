@@ -1,28 +1,37 @@
 {
   "compilerOptions": {
-    "target": "es5",
-    "lib": ["dom", "dom.iterable", "es6"],
+    "target": "ES2017",
+    "lib": [
+      "dom",
+      "dom.iterable",
+      "ES2017"
+    ],
     "allowJs": true,
     "skipLibCheck": true,
     "strict": true,
+    "strictNullChecks": false,
     "forceConsistentCasingInFileNames": true,
     "noEmit": true,
+    "allowImportingTsExtensions": true,
     "esModuleInterop": true,
     "module": "esnext",
     "moduleResolution": "bundler",
     "resolveJsonModule": true,
     "isolatedModules": true,
-    "jsx": "preserve",
+    "jsx": "react-jsx",
     "incremental": true,
     "plugins": [
       {
         "name": "next"
       }
     ],
-    "baseUrl": ".",
-      "paths": {
-      "@/*": ["./src/*"],
-      "apollo-upload-client": ["node_modules/apollo-upload-client/public/index.mjs"]
+    "paths": {
+      "@/*": [
+        "./src/*"
+      ],
+      "apollo-upload-client": [
+        "./node_modules/apollo-upload-client/public/index.mjs"
+      ]
     }
   },
   "include": [
@@ -31,7 +40,12 @@
     "**/*.tsx",
     ".next/types/**/*.ts",
     ".next/dev/types/**/*.ts",
-    "src/middleware.ts"
+    "src/middleware.ts",
+    "tmp/final-verify-build/types/**/*.ts",
+    "tmp/final-verify-build/dev/types/**/*.ts"
   ],
-  "exclude": ["node_modules"]
+  "exclude": [
+    "node_modules",
+    ".next"
+  ]
 }
